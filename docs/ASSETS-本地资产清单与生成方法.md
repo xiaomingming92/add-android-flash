@@ -5,6 +5,22 @@
 
 > 原则：**能复现的放文档，不能复现的给脚本，需要授权的给链接。**
 
+## 0. 关于来源（先说清楚）
+
+本文档列出的下载地址**全部是公开渠道**：
+
+| 来源 | 说明 |
+|---|---|
+| **vivo 官方 OTA CDN** | `sysuptxdl.vivo.com.cn`，官方分发、无鉴权直链，见 `docs/firmware-sha256.txt` 与 `docs/HANDBOOK-系统升级.md` §8 |
+| **酷安（Coolapk）** | 图文/视频教程（帖子、`b23.tv` 视频），见 `docs/REFS-参考资料登记.md` |
+| **GitHub** | 开源项目（KernelSU、NEBUMTK AGPL 基线、NebuSec PoC、AOSP/LineageOS update_engine 等） |
+| **固件镜像站** | hello-firmware / solution-firmware（需注册），仅用于查 BSP 源码是否存在 |
+
+本项目**没有做逆向工程**：不破解加密、不绕过签名或授权校验、不分发厂商二进制。
+涉及"分析"的部分只有两类：① 读公开文档与开源代码；② 观察自有设备上的公开接口行为
+（如 `perfserv_freq` 的写入语义）。拿不到的东西（例如 `op type 14` 的编码）我们如实写"解不开"，
+没有伪装成已解决。
+
 ---
 
 ## 1. 总览
