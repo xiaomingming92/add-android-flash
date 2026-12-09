@@ -76,7 +76,7 @@ add-flash\
 | 16.0.28.36（另一 OS6 full 包，已解析） | `PD2509_A_16.0.28.36.W10-update-full.zip` | 14,187,423,243 B | https://sysuptxdl.vivo.com.cn/upgrade/oem/files/20260710021750f8f49ab0f0fb659c1bfa678474e94b17.zip |
 | 16.0.30.20 | `PD2509B_A_16.0.30.20.W10-update-full.zip` | 14,336,426,297 B | 暂无（metadata 为 `dota` 增量包） |
 
-未复制：`NEBUMTK-static-inspection-20261118\`（解锁工具本体 + 全部会话日志，留在 `C:\Users\Lenovo\vivo\`）
+未复制：闭源解锁工具的发行端与运行日志（仅本地留存，路径不入库）
 
 ## 4. 一句话流程
 

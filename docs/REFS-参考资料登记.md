@@ -87,11 +87,11 @@
 | 本地路径（相对 `~/ai/vivo/`） | 是什么 | 与研究的关系 |
 |---|---|---|
 | `vivo iQOO解锁/教程/vivo解锁root教程.docx` | 解锁流程教程文档（本地整理版） | **内容源自 @fl_starry / @酷狗贼 / @上之湖水 等人的工作**，经图文/视频教程整理；我们只是整理与存档，不代表原创 |
-| `NEBUMTK-static-inspection-20261118/` | NEBUMTK **发行版二进制**的 PyInstaller 解包（`nebumtk_unlock_tools/`、`cryptography/`、`PySide6/`、`workspace/`） | 静态分析 LK 修补动作（`patch:xingc-*`）的依据；**源码在** [`XingChenRS/nebumtk-nut-oss`](https://github.com/XingChenRS/nebumtk-nut-oss)（AGPL-3.0），但该仓库 Releases 为空，手上这份 exe 来自教程资源包 |
+| `assets/inspect/nebumtk-<version>/`（示例路径） | NEBUMTK **发行版二进制**的静态检查副本（内部结构略，不入库） | 静态分析 LK 修补动作（`patch:xingc-*`）的依据；**源码在** [`XingChenRS/nebumtk-nut-oss`](https://github.com/XingChenRS/nebumtk-nut-oss)（AGPL-3.0），但该仓库 Releases 为空，手上这份 exe 来自教程资源包 |
 | `nebumtk-nut-oss/` | GitHub 公开库 `XingChenRS/nebumtk-nut-oss` 的本地克隆（`.git/config` 的 origin 可查） | 溯源与再分发边界的研究记录；AGPL，仅阅读不引用 |
 | `PD2509-partitions-20261207-160705/`、`PD2509-19.11-archive-20261208/`、`PD2509-misc-backup-*` | 本地分区备份（含 `manifest.json`） | 哈希基线的来源（不入库，见 `ASSETS` 文档） |
 | `PD2509-29.10-inspect-20261209/` | 29.10 包的解包/检查产物 | 升级前评估的证据 |
-| `inspect-systemhelper/`、`inspect-moonbow-v5.5.5/` | 两个 APK 的静态检查产物 | 安全与模块两篇文档的原始材料 |
+| `assets/inspect/systemhelper/`、`assets/inspect/moonbow-v5.5.5/`（示例路径） | 两个 APK 的静态检查产物 | 安全与模块两篇文档的原始材料 |
 | `apk/` | 第三方 APK（时光荚、Shark、速琪、KSU 管理器等） | 仅本地留存；仓库不重分发 |
 
 > 这些目录**都不进 git**（`.gitignore` 已覆盖镜像/APK/备份类文件）。

@@ -106,11 +106,11 @@ powershell -ExecutionPolicy Bypass -File scripts\pd2509-lk-verify.ps1 ^
 |---|---|---|---|---|
 | NEBUMTK 工具箱 | `kit\06-nebumtk\NEBUMTK_UNLOCK_TOOLS.exe` | sha256 `959aa7b6…` | LK 修补、写入对槽、Xingc 解锁、双槽同步 | ❌ 闭源 |
 | Shark | `kit\05-apks\root-tools\Shark-v2.5-…31d551a1.apk` | sha256 `31d551a1…` | 按内核精确匹配的临时 root | ✅ 见下 |
-| TimerRoot-Next | `C:\Users\Lenovo\vivo\TimerRoot-Next-v1.0.0.apk` | sha256 `928da573…` | CVE-2026-98260 一键临时 root | ✅ 见下 |
+| TimerRoot-Next | `apk/TimerRoot-Next-v1.0.0.apk`（示例路径） | sha256 `928da573…` | CVE-2026-98260 一键临时 root | ✅ 见下 |
 | 速琪工具箱 | `kit\05-apks\utils\速琪工具箱-v1.0.apk` | md5 `cc3749ec…` | **19.11 临时提权**（免解锁 BL，多方案） | ❓ 用户称开源，仓库待补 |
 | MT+Manager | `kit\05-apks\utils\MT+Manager_2.26.8_APKPure.apk` | sha256 `c770a7d2…` | MTK 分区/固件管理 | ❌ 闭源商业 |
 | vivo 降级工具 | `kit\05-apks\utils\vivo降级工具_dg_app-v1.0.apk` | sha256 `ea8c4c29…` | 官方降级（需 ADB） | ❌ 闭源 |
-| 柚坛工具箱 | `C:\Users\Lenovo\vivo\X300获取临时root教程及工具\` | — | 教程里的 ADB 前端（UotanToolbox 3.7.1） | ❌ 闭源 |
+| 柚坛工具箱 | `tools/uotan-toolbox/`（示例路径） | — | 教程里的 ADB 前端（UotanToolbox 3.7.1） | ❌ 闭源 |
 | platform-tools | `kit\06-nebumtk\platform-tools\` | adb `705ddc21…`、fastboot `377ff87e…` | ADB/fastboot | ✅ AOSP |
 
 ---

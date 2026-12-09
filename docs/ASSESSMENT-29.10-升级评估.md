@@ -89,7 +89,7 @@ payload 的 `InstallOperation.type` 全部是 **14**（AOSP 只有 0/1/6/7/8…�
 
 ⇒ `payload-dumper-go` 大概率直接报 `unsupported op type 14`。
 手册第 2 步"用 payload-dumper-go 解出 lk.img"**尚未验证，而且可能不成立**。
-可行替代：柚坛工具箱（`X300获取临时root教程及工具\UotanToolbox_…exe`）的固件解包 / vivo 专用解包器。
+可行替代：柚坛工具箱（示例：`tools/uotan-toolbox/`）的固件解包 / vivo 专用解包器。
 **这条不通，流程 A 就直接卡死** —— 必须先解决，再谈升级。
 
 ---
@@ -237,7 +237,7 @@ adb reboot
 
 ## 8. 附：本次评估产出的取证文件
 
-`vivo\PD2509-29.10-inspect-20261209\`
+本地解包目录（示例：`assets/inspect/<build>/`）
 
 | 文件 | 说明 |
 |---|---|
@@ -253,7 +253,7 @@ adb reboot
 
 ## 9. 社区已有方案与时光荚（TimePod）核查
 
-> 本节是 2026-12-09 追加：用户提示 `vivo\apk\TimePod-v1.0.5-release(用来OTA保留lk更新系统).apk`，
+> 本节是 2026-12-09 追加：用户提示 `apk/TimePod-v1.0.5-release.apk`（示例路径），
 > 于是把这套"解锁后还能升级"的社区方案系统性查了一遍，并对 APK 做了静态核查（只解包读字符串，没运行）。
 
 ### 9.1 三条现成路线
@@ -325,7 +325,7 @@ KernelSU / Magisk / APatch 三套注入分支（extract next-slot stock boot →
 ### 9.5 仍未消除的未知（从 6 条降到 3 条）
 
 1. **新系统 + 旧 LK 的兼容性 —— 当前方案最大的洞**：
-   已存档的 CSDN 原文（`vivo\csdn-os7-tutorial.txt`）写得很清楚，OS6→OS7 那次不是"只保留 lk 就能升"：
+   已存档的 CSDN 原文（本地存档的 CSDN 原文（示例：`notes/csdn-os7-tutorial.txt`））写得很清楚，OS6→OS7 那次不是"只保留 lk 就能升"：
    > 实现原理：将当前槽位的 lk 刷写至对槽，**提取并修补对槽 vendor_boot 以修复对旧版 lk 的兼容性**
    > 并移除 vivo 的反 root 机制后刷回对槽。
    也就是说：**保留 lk 只是解决了一半，另一半在 `vendor_boot`**。TimePod 的"保留分区"只搬 lk，

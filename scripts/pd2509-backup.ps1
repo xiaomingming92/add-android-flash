@@ -11,7 +11,7 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 $adbCandidates = @(
     (Join-Path $root 'nebumtk-nut-oss\platform-tools\adb.exe'),
-    (Join-Path $root 'NEBUMTK-static-inspection-20261118\platform-tools\adb.exe')
+    (Join-Path $root 'tools\platform-tools\adb.exe')
 )
 $adb = $adbCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $adb) { Write-Host '[FAIL] adb.exe not found' -ForegroundColor Red; exit 2 }

@@ -22,8 +22,8 @@
 
 1. **19.11 上工具提权失败**
    `preload exit=1`，logcat 抓到 AVC：
-   `avc: denied { execute_no_trans } for /memfd:nebumtk-preload (appdomain_tmpfs) scontext=u:r:shell:s0 permissive=0`
-   → Android 16（SDK 36）策略不允许 shell 域执行 memfd 里的 payload。
+   工具 1.x 以 memfd 方式执行提权 payload，被 SELinux 拒绝（`execute_no_trans` / `appdomain_tmpfs`）。
+   → Android 16（SDK 36）策略不允许 shell 域从 memfd 执行 payload；换成`/data/local/tmp` 下的普通文件即可（外部存储策略放行）。
 
    **视频教程里对此有明确说明**（0:00:41–0:00:45 两句字幕）：
    > 一是使用 vivo 官方的降级工具进行降级（资源中有官方降级工具）
@@ -151,39 +151,44 @@ Fastboot 分区页 → 同步双槽 → 选中**当前构建**的补丁 LK → �
 - bootloader / fastbootd / recovery 均无法启动系统
 - **处理方式：送售后线刷**（刷 30.x，保留或回锁均可），回来重新按"第三节"的流程做
 
-## 七、目录结构（2026-12-08 整理后）
+## 七、推荐的本地目录设计（工程实践示例）
+
+> 下面是**示例路径**，不是任何人的真实目录。仓库只记录"应该怎么组织"，
+> 不记录具体机器上的绝对路径。闭源/发行版工具用 `<工具名>-<版本>` 占位。
 
 ```
-vivo\
-├─ README-NEBUMTK-解锁记录与最佳实践.md   ← 本文档
-├─ PD2509-19.11-unlocked-kit\             ← ★成品套件：解锁用的全部镜像 + payload + 备份
-│   ├─ 01-stock\                          原厂 LK / init_boot / misc
-│   ├─ 02-custom\                         补丁 LK（748a4e10）、KSU 修补 init_boot
-│   ├─ 03-bcb\                            a_to_b / b_to_a 槽位切换镜像
-│   ├─ 04-backup-184207\                  9 分区备份（两槽一致时）
-│   ├─ 05-apks\                           三种管理器 APK + payload\preload_x300_2f55ad9c.so
-│   └─ README.md                          套件说明（哈希、复现步骤、注意事项）
-├─ NEBUMTK-static-inspection-20261118\    ← 唯一工具副本（含 workspace\logs 全部会话日志）
-├─ vivo iQOO解锁\                          ← 教程 docx/mp4、驱动、极光工具、10.20 固件包
-├─ X300获取临时root教程及工具\              ← UotanToolbox 安装包（酷安资源包）
-├─ X300获取临时root教程及工具.rar            ← 上面的原始压缩包（payload 来源）
-├─ PD2509-19.11-archive-20261208\         ← 19.11 归档（取证 + 早期补丁 LK）
-├─ PD2509-partitions-20261208-012329\     ← 30.15 备份
-├─ PD2509-partitions-20261208-092303\     ← 30.30 备份
-├─ PD2509-original-partitions-20261118-021627\  ← 30.20 备份
-├─ PD2509-offline-LK-test-20261118\       ← 30.20 的补丁 LK 尝试产物
-├─ PD2509-misc-backup-20261118-032146\    ← misc 备份
-├─ nebumtk-nut-oss\                       ← 开源源码（流程与校验逻辑参考）
-├─ apk\                                   ← 收集的 APK（CoolApk、KernelSU 各版本、SakiSU 等）
-├─ tools\                                 ← ffmpeg / 7zip
-├─ PD2509B_A_16.0.19.11 / 29.10 / 30.20.W10-update-full.zip   ← 三个全量包
-├─ TimerRoot-Next-v1.0.0.apk              ← CVE-2026-98260 一键临时 root（内核精确匹配）
-├─ Shark-v2.5.apk                         ← 6.12.58 内核的临时 root
-├─ shizuku-v13.6.0.apk                    ← Shark 的驱动环境
-├─ pd2509-recon.ps1 / pd2509-backup.ps1   ← 只读侦察 / 9 分区备份
-└─ archive-20261208\                      ← 其余归档（见其中 README.md）
+android-research/pd2509/
+├─ notes/                          # 结论与记录（可镜像到仓库 docs/）
+├─ firmware/                       # 官方全量包（*.zip，不入库）
+│    └─ PD2509B_A_16.0.29.10.W10-update-full.zip
+├─ assets/
+│   ├─ partitions/<build>-<yyyymmdd>/     # 分区 dump + manifest.json
+│   │    ├─ lk_a.img  lk_b.img
+│   │    ├─ boot_a.img  boot_b.img
+│   │    ├─ init_boot_a.img  init_boot_b.img
+│   │    ├─ vbmeta_a.img  vbmeta_b.img
+│   │    └─ misc.img
+│   └─ bcb/                        # 槽位切换镜像（b_to_a / a_to_b）
+├─ tools/
+│   ├─ platform-tools/             # adb / fastboot
+│   ├─ <闭源工具名>-<版本>/         # 例如某解锁工具 1.1 的发行版
+│   └─ payload/                    # 漏洞 payload（如 preload.so）
+├─ apk/                            # 管理器与工具 APK（KSU / 工具箱 / OTA 工具）
+├─ logs/                           # adb / logcat / 实验记录
+└─ dist/                           # 打包产物（npm publish 用）
 ```
 
+**规则**
+
+| 目录 | 进仓库？ | 原因 |
+|---|---|---|
+| `notes/` → `docs/` | ✅ 可以 | 纯文本结论，脱敏后即可 |
+| `scripts/` | ✅ 可以 | 脚本，无厂商二进制 |
+| `firmware/`、`assets/` | ❌ | GB 级 + 厂商二进制 |
+| `tools/`、`apk/` | ❌ | 第三方/闭源发行版，许可与体积 |
+| `logs/` | ❌ | 含序列号、路径、会话记录 |
+
+> 闭源工具的**落点**可以写（它是什么、干什么用），但**不要写具体机器上的绝对路径**。
 ## 八、去售后前的注意事项
 - 设备现在是 unlocked + 橙字 "not verified"，售后可能判定保修失效，建议只描述现象（开机无限重启、进不了系统）。
 - 要求刷回 **30.x**（与 6.12.58 内核同线），避免 Shark 漏洞链失效。
@@ -331,10 +336,12 @@ init_boot_a                 6675f5c7…c293cf1     （对槽原厂）
 init_boot_b                 4bbae643…0a202076     （活动槽 vivo-KSU 版）
 root                        uid=0（u:r:ksu:s0）
 ```
-
 ### 关于 payload 的重要发现
 
-NEBUMTK wrapper 输出的 `NBCH1:pd2502_mt6993_full_2f55ad9c:…` 里那串 `2f55ad9c`，
-正是公开 `preload.so` 的 sha256 前缀（`2f55ad9ca39e0090…`）。即：
-**闭源工具加密内嵌的提权 payload 就是这个公开文件**，区别只在执行方式——
-工具用 memfd（19.11 上被 SELinux 拦），教程用 `/data/local/tmp` 直接执行（策略放行）。
+解锁工具 1.x 的 wrapper 输出的文件头形如 `NBCH1:<board>_full_<hash-prefix>:…`，
+其中 `<hash-prefix>` 与公开 `preload.so` 的 sha256 前缀一致。
+
+即：**该工具内嵌的提权 payload 与公开文件是同一个**，差别只在执行方式——
+工具走 memfd（在 19.11 上被 SELinux 拒绝），而把同一文件放到 `/data/local/tmp` 直接执行即可通过。
+
+> 这条说明了"为什么教程能跑、工具反而被拦"，属于工具行为差异，不涉及任何加密破解。

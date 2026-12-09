@@ -8,7 +8,7 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 $adbCandidates = @(
     (Join-Path $root 'nebumtk-nut-oss\platform-tools\adb.exe'),
-    (Join-Path $root 'NEBUMTK-static-inspection-20261118\platform-tools\adb.exe'),
+    (Join-Path $root 'tools\platform-tools\adb.exe'),
     (Join-Path $root 'vivo iQOO解锁\极光の蓝厂Xflip一键解锁工具\adb.exe')
 )
 $adb = $adbCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1

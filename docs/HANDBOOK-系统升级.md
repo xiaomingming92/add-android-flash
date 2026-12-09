@@ -186,4 +186,4 @@ fd6cad300461010f79c9be94b1a79bed9131cbee8d2a03aea13094c9e88fe10e  PD2509B_A_16.0
 ```
 
 > 重下回来先比大小、再比 sha256；两者都对才算拿到同一个包（包内 `payload.bin` 的
-> `FILE_HASH` 是另一套哈希，别混用）。原始记录：`vivo\firmware-sha256.txt`。
+> `FILE_HASH` 是另一套哈希，别混用）。原始记录：[`firmware-sha256.txt`](firmware-sha256.txt)。
