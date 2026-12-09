@@ -6,7 +6,7 @@
 //
 // 安装后可直接用：
 //   add-flash status | verify | flash | restore | upgrade | lk
-//   npx @add/add-flash verify
+//   npx @add-coder/add-flash verify
 
 const major = Number(process.versions.node.split(".")[0]);
 if (major < 26) {

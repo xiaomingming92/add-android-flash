@@ -1,5 +1,5 @@
 {
-    "name":  "@add/add-flash",
+    "name":  "@add-coder/add-flash",
     "version":  "0.4.0",
     "description":  "vivo X300 (PD2509) 升级保 root：把 init_boot / lk 写进指定槽并判定能否安全重启（A/B + fastbootd + KernelSU）",
     "type":  "module",

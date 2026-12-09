@@ -17,7 +17,7 @@
       "device": "vivo PD2509 (X300 / MT6993)",
       "versions": ["16.0.19.11", "16.0.28.36", "16.0.29.10", "16.0.30.20"],
       "runtime": "Node 26 (volta 26.13.1)",
-      "package": "@add/add-flash",
+      "package": "@add-coder/add-flash",
       "status": "active"
     },
     {

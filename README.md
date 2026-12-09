@@ -3,7 +3,7 @@
 > vivo X300（PD2509 / V2509A / MT6993）的 **升级保 root** 工具：只写最小必要分区，
 > 每一步都能判定、能回滚；不做整包刷写，不碰用户数据。
 
-- npm：`@add/add-flash`（Node 26 / Volta pin `26.13.1`）
+- npm：`@add-coder/add-flash`（Node 26 / Volta pin `26.13.1`）
 - 仓库：`add-android-flash` ｜ 包：`add-flash` ｜ 命令：`add-flash`
 - 状态：**PD2509B_A_16.0.29.10.W10 实测通过**（解锁 + KernelSU + 双槽补丁 LK）
 - 许可：MIT
@@ -66,7 +66,7 @@ A/B 设备的系统升级有三个坑，社区方案大多只解决一个：
 ## 2. 快速开始
 
 ```bash
-npm i -g @add/add-flash
+npm i -g @add-coder/add-flash
 
 add-flash status                  # 只读：设备 / 构建 / 槽 + 两槽 init_boot/lk 哈希
 add-flash verify                  # 只读：当前是否可安全重启（需要 root）

@@ -111,21 +111,21 @@ node -v            # v26.13.1
 
 # 1) 构建发布包（纯 Node，不依赖 npm CLI）
 node scripts/pack-tarball.mjs
-# → dist/add-add-flash-<version>.tgz
+# → dist/add-coder-add-flash-<version>.tgz
 
 # 2) 校验（内容 + 体积 + 无二进制）
 node scripts/pack-check.mjs
 
 # 3) 确认 scope 归属（报错说明你没这个组织的发布权）
 npm whoami
-npm org ls add
+npm org ls add-coder
 
 # 4) 发布（前面的 ./ 不能省，否则 npm 会当成 GitHub 简写）
-npm publish ./dist/add-add-flash-0.4.0.tgz --access public
+npm publish ./dist/add-coder-add-flash-0.4.0.tgz --access public
 
 # 5) 回读校验
-npm view @add/add-flash version
-npm view @add/add-flash dist.integrity
+npm view @add-coder/add-flash version
+npm view @add-coder/add-flash dist.integrity
 ```
 
 ### 已知坑
