@@ -1,0 +1,44 @@
+name: 功能建议
+description: 新动词、新机型适配、文档改进
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        本项目的原则：**只做"写最小必要分区 + 判定"，不扩大攻击面**。
+        建议如果突破这个边界（比如"一键解锁/绕过验证/自动刷全包"），大概率不会被接受。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到的问题
+      description: 描述场景，不要直接给方案
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你建议的做法
+      description: 如果能说明"为什么这是最小改动"更好
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 影响范围
+      options:
+        - 只读判定（status / verify / gate）
+        - 写入分区（flash / upgrade / lk / restore）
+        - 升级工作流（ota-prepare / ota-finish）
+        - 性能与温控（perf）
+        - 文档
+        - 其它
+    validations:
+      required: true
+
+  - type: textarea
+    id: devices
+    attributes:
+      label: 适用设备
+      description: 如果你已在某机型上验证过，请写明型号与固件版本

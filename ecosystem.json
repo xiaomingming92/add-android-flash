@@ -1,0 +1,40 @@
+{
+  "paradigm": "add-coder",
+  "paradigmRepo": "https://github.com/xiaomingming92/add-coder",
+  "updated": "2026-12-09",
+  "projects": [
+    {
+      "name": "add-coder",
+      "repo": "https://github.com/xiaomingming92/add-coder",
+      "role": "范式主仓（七维设计 / hooks / agents / rules）",
+      "runtime": "Node 26",
+      "status": "active"
+    },
+    {
+      "name": "add-flash",
+      "repo": "https://github.com/xiaomingming92/add-coder/tree/main/add-flash",
+      "role": "工具：分区写槽 + 升级保 root",
+      "device": "vivo PD2509 (X300 / MT6993)",
+      "versions": ["16.0.19.11", "16.0.28.36", "16.0.29.10", "16.0.30.20"],
+      "runtime": "Node 26 (volta 26.13.1)",
+      "package": "@add-coder/add-flash",
+      "status": "active"
+    },
+    {
+      "name": "htc_g13_extra_time",
+      "repo": "https://github.com/xiaomingming92/htc_g13_extra_time",
+      "role": "工具 / 记录：HTC G13 多版本",
+      "device": "HTC G13 (Wildfire S)",
+      "versions": "10+",
+      "runtime": "待确认",
+      "status": "linked"
+    }
+  ],
+  "conventions": {
+    "naming": "用户可见的交付物一律 add- 前缀（小写连字符）；模块名不重复前缀",
+    "design": ["业务模型", "交互模型", "数据模型", "数据流", "控制函数", "策略裁决", "关键算法"],
+    "runtime": "Node 26，Volta pin 在 package.json 的 volta.node",
+    "layering": "cli → app → strategy/policy/algorithms → device/partitions → util（依赖单向）",
+    "packaging": "ESM、零运行时依赖、bin + exports + files、npm pack 前跑 pack-check"
+  }
+}

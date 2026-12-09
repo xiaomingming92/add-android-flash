@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 先读文档（多数问题这里已有答案）
+    url: https://github.com/xiaomingming92/add-android-flash#5-文档索引
+    about: 升级流程、性能排查、事故登记都在 docs/ 里
+  - name: 安全边界与免责
+    url: https://github.com/xiaomingming92/add-android-flash/blob/main/NOTICE.md
+    about: 涉及变砖/数据丢失的风险说明

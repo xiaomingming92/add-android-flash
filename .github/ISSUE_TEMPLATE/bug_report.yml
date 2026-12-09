@@ -1,0 +1,71 @@
+name: 问题反馈
+description: 设备不兼容、行为不符预期、判定结果异常
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先确认：**设备已解锁且已 root**，且已经读过 `docs/RECORD-19.11-to-29.10-升级实录.md`。
+        没有实测输出的报告很难定位，请尽量把命令和输出贴全。
+
+  - type: input
+    id: device
+    attributes:
+      label: 设备与固件
+      description: 型号 + 构建号（`getprop ro.build.display.id`）+ 活动槽
+      placeholder: "PD2509 / PD2509B_A_16.0.29.10.W10 / _a"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: verb
+    attributes:
+      label: 涉及的命令
+      options:
+        - status
+        - verify
+        - gate
+        - flash
+        - restore
+        - upgrade
+        - lk
+        - ota-prepare
+        - ota-finish
+        - perf
+        - 其它/不确定
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为（含退出码）
+      description: 贴完整输出，尤其是退出码与错误行
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 证据
+      description: `add-flash status` 输出、相关哈希（`sha256sum`）、或日志片段
+      render: shell
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 我已脱敏（序列号、IMEI、路径里的用户名）
+          required: true
+        - label: 我确认设备处于"已解锁 + 已 root"状态
+          required: true

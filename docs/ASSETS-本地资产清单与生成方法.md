@@ -1,0 +1,161 @@
+# 本地资产：哪些不进仓库、怎么自己生成、怎么维护
+
+本仓库**只放脚本与文档**。所有二进制资产（固件、分区镜像、APK、平台工具）都不入库，
+原因见每行的"为什么"；但每一项都给出**可执行的生成方法与校验方式**。
+
+> 原则：**能复现的放文档，不能复现的给脚本，需要授权的给链接。**
+
+---
+
+## 1. 总览
+
+| 资产 | 在哪用 | 为什么不入库 | 怎么获得 |
+|---|---|---|---|
+| 固件全量包（19.11 / 28.36 / 29.10 / 30.20） | 本地升级 / 提取 | 单包 13–14 GB | 官方直链（见 `docs/HANDBOOK-系统升级.md`），sha256 见 `docs/firmware-sha256.txt` |
+| 设备分区镜像（lk / boot / init_boot / vbmeta / misc） | `lk`、`install/restore` | 厂商二进制 + 含设备状态，且 130 MB 级 | `scripts/dump-assets.sh`（你自己 dump） |
+| 修补过的 `lk` | `add-flash lk` | 厂商代码 + 第三方补丁，再分发属灰色 | 只有"自己设备上已经解锁并修补过"才有；无法凭空生成 |
+| 原厂 `init_boot` | `upgrade` 的基线 | 厂商二进制、版本相关 | `scripts/dump-assets.sh` 从设备 dump；或 `add-flash perf`? 否 — 见 §3 |
+| KSU 修补后的 `init_boot` | 刷 root | 含内核模块，体积 8 MB | `ksud boot-patch`（见 §3） |
+| KernelSU 管理器 APK | 打补丁 / 授权 | 第三方 APK，许可不同 | 官方发布页 / vivo 定制版来源 |
+| Shark / TimePod / 速琪 等 APK | 临时提权、OTA | 第三方 APK，且部分含敏感能力 | 各自官方渠道；仓库只记录用途与版本 |
+| `preload.so`（CVE-2026-43074 payload） | 无 root 时取件 | 漏洞利用代码 | 按 CVE 编号自行检索；仓库不复述利用细节 |
+| 平台工具 `adb` / `fastboot` | 全部命令 | 体积大、版本各异 | Android SDK Platform-Tools（Apache-2.0） |
+| `/vendor/etc/powerscntbl*.xml` | 性能排查 | 厂商配置，可从设备直接读 | 直接 `adb pull /vendor/etc/powerscntbl_PD2509.xml` |
+| `powerhal_cpu_ctrl.ko` | 逆向符号 | 厂商模块 | `adb pull /vendor/lib/modules/powerhal_cpu_ctrl.ko` |
+
+---
+
+## 2. 设备分区镜像：怎么 dump、怎么校验
+
+### 2.1 一键 dump（推荐）
+
+```bash
+# 需要 root（KernelSU）；输出到 /sdcard/add-flash-assets/
+adb push scripts/dump-assets.sh /data/local/tmp/
+adb shell chmod 755 /data/local/tmp/dump-assets.sh
+adb shell 'su -c sh /data/local/tmp/dump-assets.sh'
+adb pull /sdcard/add-flash-assets ./assets
+```
+
+脚本会 dump 下列分区并生成 `manifest.json`（含大小与 sha256）：
+
+```
+lk_active  lk_a  lk_b
+boot_active
+init_boot_active  init_boot_a  init_boot_b
+vbmeta_a  vbmeta_b
+misc
+```
+
+### 2.2 手工等价命令
+
+```bash
+su -c 'dd if=/dev/block/by-name/lk_a        of=/sdcard/lk_a.img        bs=1M'
+su -c 'dd if=/dev/block/by-name/init_boot_a of=/sdcard/init_boot_a.img bs=1M'
+su -c 'sha256sum /dev/block/by-name/lk_a /sdcard/lk_a.img'
+```
+
+**判定标准**：`sha256sum` 的"设备分区"与"落盘文件"必须一致，
+且文件必须是**块设备**（`[ -b /dev/block/by-name/lk_a ]`），否则拿到的可能是 0 字节。
+
+### 2.3 已知参照哈希（本机实测，仅作对照，不作分发）
+
+| 对象 | sha256 |
+|---|---|
+| 19.11 补丁 `lk`（两槽同值） | `748a4e10b57d8f6e49a0f0d6279d49ba53fd9d82bb3d6e20dfa4a8fd8b3638a1` |
+| 29.10 原厂 `lk`（OTA 写入后） | `a920f5d26ece8e110cffa5abf263dfd7465fc1dc3651b957f633f885cdbc7075` |
+| 29.10 原厂 `init_boot` | `de03cbe2ec3fa792c501eed196211b257ac3e46295585e6fd22fc57cde76cad5` |
+| 29.10 KSU `init_boot` | `b9f12fb3c4bdad639b8b6da8cdab827b70a2aaa24572fb1b1c83a8047292cd59` |
+| 19.11 原厂 `init_boot`（a 槽） | `6675f5c792ecc8453a33a554e88473b1e76c7ec9973b8d231dd34c8e0a278a3e` |
+| 19.11 KSU `init_boot`（b 槽） | `4bbae6434154f93f4ecf0e72358549b8f8a84bf3ae262e578e0b58150a202076` |
+| `misc`（升级前快照） | `ac645d195e73baafd4b0278376de395e0157722cd9b283dfdcd4415d3e814954` |
+
+---
+
+## 3. 原厂 `init_boot`：从设备取，不从包解
+
+vivo 全量包里的 payload 用私有 `op type 14` 编码，`brotli/zstd/deflate` 都解不开
+（见 `docs/PERF-性能上限排查.md` §8 的反例），所以**不要指望从 zip 里解**。
+
+正确路径：
+
+```bash
+# 1) 有 root 时直接 dump（最省事）
+adb shell 'su -c dd if=/dev/block/by-name/init_boot_a of=/sdcard/init_boot_stock.img bs=1M'
+
+# 2) 没有 root 时：临时提权后再 dump（29.10 基线）
+#    具体步骤见 docs/RECORD-19.11-to-29.10-升级实录.md §3–§4
+
+# 3) 打补丁（生成 KSU 版）
+adb push init_boot_stock.img /data/local/tmp/
+adb shell 'su -c "/data/local/tmp/ksud boot-patch -b /data/local/tmp/init_boot_stock.img -o /data/local/tmp/ksu_out"'
+```
+
+> `ksud` 可从 KSU 管理器的 `lib/arm64/libksud.so` 拷出（`docs/RECORD…` §4 有命令）。
+
+---
+
+## 4. 固件包：只记录来源与哈希
+
+| 版本 | 大小 | 用途 |
+|---|---|---|
+| 19.11 全量 | 14,065,309,033 B | 基线（已从 19.11 升到 29.10） |
+| 28.36 全量 | 14,187,423,243 B | 备用水平 |
+| 29.10 全量 | 14,238,079,667 B | 本次升级目标 |
+| 30.20 | 14,336,426,297 B | `dota`（增量），未使用 |
+
+完整 sha256 见 [`firmware-sha256.txt`](firmware-sha256.txt)；下载渠道见
+[`HANDBOOK-系统升级.md`](HANDBOOK-系统升级.md)。
+
+**校验**：
+
+```bash
+sha256sum PD2509B_A_16.0.29.10.W10-update-full.zip
+# 对照 firmware-sha256.txt
+```
+
+---
+
+## 5. 维护：固件/系统升级之后
+
+升级完系统后，下面这些会**全部失效**，需要重新采集：
+
+```bash
+# 1) 重 dump 分区
+adb shell 'su -c sh /data/local/tmp/dump-assets.sh'
+# 2) 更新本文 §2.3 的参照哈希表
+# 3) 验证工具是否仍可用
+add-flash status
+add-flash verify
+add-flash gate
+```
+
+如果 `perf` 相关节点在升级后消失或改名：
+
+```bash
+ls /proc | grep -i perf
+cat /proc/powerhal_cpu_ctrl/perfserv_freq   # 期望 16 个数字
+```
+
+不存在时，`perf on` 会打印"node 不可写"；此时需要重新定位写入口（方法见
+`docs/PERF-性能上限排查.md` §8）。
+
+---
+
+## 6. 如果你想把镜像公开（可选，不进 git 历史）
+
+用 Release asset，而不是 commit：
+
+```powershell
+# 在 Windows 上打包（只挑"有复现价值"的小文件）
+.\scripts\make-release-assets.ps1 -Src .\assets -Out .\dist
+```
+
+产物：`dist/add-flash-assets-<版本>.zip` + `SHA256SUMS.txt` + `README.txt`（含版权声明）。
+上传到 GitHub Releases 时请保留 `README.txt` 里的免责声明。
+
+---
+
+## 7. 一句话总结
+
+**仓库给方法，本地存数据；数据不可复现的部分，脚本可复现其"校验值"。**

@@ -1,0 +1,419 @@
+// 控制函数：编排 preflight → judge → plan → execute → recheck。不含业务规则。
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import * as strategy from "./strategy.mjs";
+import { ensurePartition, exitCodeOf, renderVerify, summarize } from "./algorithms.mjs";
+import { Device } from "./device.mjs";
+import { FastbootIO, PartitionIO } from "./partitions.mjs";
+import { Policy } from "./policy.mjs";
+import { confirm, log, sha256File, short, table } from "./util.mjs";
+import { run } from "./util.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * 找 kit 目录（解锁套件：01-stock / 02-custom / 06-nebumtk...）。
+ *
+ * 作为 npm 包安装时，kit 不在包里，所以要靠 ADDFLASH_KIT 指过去：
+ *   - 优先 ADDFLASH_KIT
+ *   - 否则从 src/ 逐级向上找含 01-stock 或 02-custom 的目录
+ *   - 都找不到就退回包根（此时哈希库为空，判定会全部为「未知」）
+ */
+function resolveKit() {
+  const env = process.env.ADDFLASH_KIT;
+  if (env && fs.existsSync(env)) return path.resolve(env);
+  let dir = HERE;
+  for (let i = 0; i < 8; i++) {
+    for (const cand of [path.join(dir, "kit"), dir]) {
+      if (fs.existsSync(path.join(cand, "01-stock")) || fs.existsSync(path.join(cand, "02-custom"))) {
+        return cand;
+      }
+    }
+    const up = path.dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  return path.resolve(HERE, "..");
+}
+
+export const KIT = resolveKit();
+export const KIT_FOUND = fs.existsSync(path.join(KIT, "01-stock")) || fs.existsSync(path.join(KIT, "02-custom"));
+
+function knownDigests() {
+  const files = {
+    init_boot_stock: path.join(KIT, "01-stock", "init_boot_stock_6675f5c7.img"),
+    init_boot_ksu19: path.join(KIT, "02-custom", "init_boot_ksu_vivo.img"),
+    lk_stock: path.join(KIT, "01-stock", "lk_stock_aeaf7699.img"),
+    lk_xingc: path.join(KIT, "02-custom", "lk_xingc_748a4e10.img"),
+  };
+  const out = {};
+  for (const [k, v] of Object.entries(files)) {
+    if (fs.existsSync(v)) out[k] = sha256File(v);
+  }
+  return out;
+}
+
+export function loadImage(file, kind) {
+  return { path: file, digest: sha256File(file), size: fs.statSync(file).size, kind, name: path.basename(file) };
+}
+
+export const preflight = (dev, assumeYes, dryRun) =>
+  ({ dev, policy: new Policy(knownDigests()), assumeYes, dryRun });
+
+const collectVerdicts = (ctx, snap) => {
+  const list = [];
+  for (const name of ["a", "b"]) {
+    for (const part of [`init_boot_${name}`, `lk_${name}`]) {
+      list.push(ctx.policy.judge(part, digestOf(snap, part)));
+    }
+  }
+  return list;
+};
+
+const digestOf = (snap, part) => {
+  for (const s of Object.values(snap.slots)) if (part in s.digests) return s.digests[part];
+  return null;
+};
+
+// --------------------------------------------------------------------------
+export function cmdStatus(ctx) {
+  const writer = new PartitionIO(ctx.dev);
+  const snap = ctx.dev.snapshot(writer);
+  const verdicts = collectVerdicts(ctx, snap);
+  renderVerify(snap, verdicts);
+  log("");
+  log(summarize(verdicts));
+  return 0;
+}
+
+export function cmdVerify(ctx) {
+  if (!ctx.dev.hasRoot()) {
+    log("[x] verify 需要 root（su -c id 没有 uid=0）");
+    return 2;
+  }
+  const writer = new PartitionIO(ctx.dev);
+  const snap = ctx.dev.snapshot(writer);
+  const verdicts = collectVerdicts(ctx, snap);
+  renderVerify(snap, verdicts);
+  log("");
+  log(summarize(verdicts));
+  return exitCodeOf(verdicts);
+}
+
+function prepareTarget(ctx, targetArg) {
+  const cur = ctx.dev.activeSlot();
+  if (cur !== "a" && cur !== "b") {
+    log("[x] 读不到当前活动槽");
+    return null;
+  }
+  let target = targetArg;
+  if (!target || target === "active") target = cur;
+  else if (target === "other") target = cur === "a" ? "b" : "a";
+  if (target === cur) {
+    log(`[x] 目标槽 _${target} 就是活动槽 —— 升级写的是对槽（--target other）`);
+    return null;
+  }
+  return [cur, target];
+}
+
+function gate(ctx, part, digest, force) {
+  const v = ctx.policy.judge(part, digest);
+  log(`目标 ${v.part}  ${short(v.digest)}  ${v.label}  ${v.decision}`);
+  if (v.decision === "STOP") { log(`[STOP] ${v.reason}`); return false; }
+  if (v.decision === "WARN" && !force) { log(`[WARN] ${v.reason}；确认继续请加 --force`); return false; }
+  return true;
+}
+
+export function cmdUpgrade(ctx, image, targetArg, force) {
+  if (!ctx.dev.hasRoot()) { log("[x] upgrade 需要 root（su -c id 没有 uid=0）"); return 2; }
+  const pair = prepareTarget(ctx, targetArg);
+  if (!pair) return 2;
+  const [cur, target] = pair;
+  const writer = new PartitionIO(ctx.dev);
+  log(`活动槽 _${cur}  →  目标槽 _${target}`);
+  if (!gate(ctx, `lk_${target}`, writer.sha256(`lk_${target}`), force)) return 3;
+  if (!gate(ctx, `init_boot_${target}`, writer.sha256(`init_boot_${target}`), true)) return 3;
+
+  const plan = strategy.planInitBoot(image, target);
+  log(`方案: ${plan.name}`);
+  for (const s of plan.steps) log(`  - ${s.kind} ${s.partition ?? ""} ${s.note ?? ""}`);
+  if (ctx.dryRun) { log("[dry-run] 不写设备"); return 0; }
+  if (!confirm(`把 ${image.name} 写入 init_boot_${target}？`, ctx.assumeYes)) return 2;
+
+  const r = ensurePartition(writer, plan.steps[0].partition, image);
+  if (r === "failed") return 1;
+  log("");
+  const rc = cmdVerify(ctx);
+  log("");
+  log(rc === 0 ? "[OK] 已就绪（未重启）；重启前可再跑一次 verify" : "[WARN] 复核未通过，别重启");
+  return rc === 0 ? 0 : 3;
+}
+
+export function cmdLk(ctx, image, targetArg, force) {
+  if (!ctx.dev.hasRoot()) { log("[x] lk 需要 root"); return 2; }
+  const pair = prepareTarget(ctx, targetArg);
+  if (!pair) return 2;
+  const [cur, target] = pair;
+  const writer = new PartitionIO(ctx.dev);
+  log(`活动槽 _${cur}  →  目标槽 _${target}（搬根）`);
+  if (!gate(ctx, `lk_${target}`, writer.sha256(`lk_${target}`), force)) return 3;
+  if (ctx.dryRun) { log("[dry-run] 不写设备"); return 0; }
+  if (!confirm(`把 ${image.name} 写入 lk_${target}（高危）？`, ctx.assumeYes)) return 2;
+  const r = ensurePartition(writer, `lk_${target}`, image);
+  if (r === "failed") return 1;
+  const rc = cmdVerify(ctx);
+  return rc === 0 ? 0 : 3;
+}
+
+export function cmdFlash(ctx, image) {  if (image.size > 8 * 1024 * 1024) { log("[x] 镜像大于 init_boot 分区容量"); return 1; }
+  if (ctx.dryRun) { log("[dry-run] 不刷设备"); return 0; }
+  if (!confirm(`刷活动槽 init_boot（${image.name}）并重启？`, ctx.assumeYes)) return 2;
+  ctx.dev.reboot("fastboot");
+  const fb = new FastbootIO(ctx.dev);
+  if (!fb.isFastbootd()) {
+    log("[x] 没进 fastbootd；手动：音量下+电源 → fastboot reboot fastboot");
+    return 1;
+  }
+  if (!fb.flash("init_boot", image)) return 1;
+  fb.reboot();
+  if (!ctx.dev.reconnect()) { log("[x] 重启后设备未回来"); return 1; }
+  const ident = ctx.dev.su("id");
+  log(`su -c id : ${ident}`);
+  return ident.includes("uid=0") ? 0 : 3;
+}
+
+/**
+ * 重启前闸门：三项检查全绿才允许重启进新系统。
+ *
+ *   ① lk_a 必须是补丁版（否则"已解锁 + 官方 LK"= INC-001）
+ *   ② init_boot_a 必须已不是 19.11 原厂；给了 --expect-init-boot 就精确比对
+ *   ③ /sdcard/misc_before_ota.img 存在（槽位标记的退路）
+ */
+export function cmdGate(ctx, expectInitBootPath) {
+  if (!ctx.dev.hasRoot()) {
+    log("[x] gate 需要 root");
+    return 2;
+  }
+  const writer = new PartitionIO(ctx.dev);
+  const known = ctx.policy.known();
+  const lk = writer.sha256("lk_a");
+  const ib = writer.sha256("init_boot_a");
+
+  const rows = [];
+  const lkOk = Boolean(known.lk_xingc) && lk === known.lk_xingc;
+  rows.push(["lk_a", short(lk), lkOk ? "PASS" : "FAIL", "必须是补丁 LK（748a4e10…）"]);
+
+  let ibOk;
+  let ibNote;
+  if (expectInitBootPath) {
+    const want = sha256File(path.resolve(expectInitBootPath));
+    ibOk = ib === want;
+    ibNote = `必须等于 ${path.basename(expectInitBootPath)}`;
+  } else {
+    ibOk = Boolean(ib) && ib !== known.init_boot_stock;
+    ibNote = "必须已不是 19.11 原厂（给了 --expect-init-boot 才能确认是 KSU 版）";
+  }
+  rows.push(["init_boot_a", short(ib), ibOk ? "PASS" : "FAIL", ibNote]);
+
+  const miscBackup = "/sdcard/misc_before_ota.img";
+  const miscOk = ctx.dev.su(`[ -s ${miscBackup} ] && echo yes`).includes("yes");
+  rows.push(["misc 备份", miscOk ? miscBackup : "(缺失)", miscOk ? "PASS" : "FAIL", "槽位标记的退路"]);
+
+  log("");
+  log(table(rows, ["检查项", "当前值", "结论", "要求"]));
+  log("");
+
+  const allOk = lkOk && ibOk && miscOk;
+  if (allOk) {
+    log("[GO] 三项全绿，可以重启");
+    return 0;
+  }
+  log("[NO-GO] 先修上面的 FAIL，再重启：");
+  if (!lkOk) log("       lk_a 不是补丁版 → scripts/lk-watch.sh 应把它改回；或 add-flash lk --image lk_xingc_748a4e10.img --target a --yes");
+  if (!ibOk) log("       init_boot_a 未就绪 → add-flash upgrade --image <修补后的 29.10 init_boot> --yes");
+  if (!miscOk) log("       misc 未备份 → su -c 'dd if=/dev/block/by-name/misc of=/sdcard/misc_before_ota.img bs=4096'");
+  return 3;
+}
+
+// --------------------------------------------------------------------------
+// OTA workflow（解锁机专用：见 docs/WORKFLOW-解锁机的定制升级.md）
+// --------------------------------------------------------------------------
+
+const REPO = path.resolve(KIT, "..");
+
+function push(ctx, localPath, remotePath) {
+  const r = run(ctx.dev.adb, ["-s", ctx.dev.serial, "push", localPath, remotePath], { timeout: 120_000 });
+  if (r.status !== 0) log(`    [warn] push 失败 ${localPath}: ${r.out}`);
+  return r.status === 0;
+}
+
+/** 升级前：备份 misc + 校验两槽 LK + 起 200ms 的 LK 守护。 */
+export function cmdOtaPrepare(ctx) {
+  if (!ctx.dev.hasRoot()) {
+    log("[x] ota-prepare 需要 root（当前系统还没有 root）");
+    return 2;
+  }
+  const writer = new PartitionIO(ctx.dev);
+  const known = ctx.policy.known();
+
+  const lkA = writer.sha256("lk_a");
+  const lkB = writer.sha256("lk_b");
+  const lkOk = lkA === known.lk_xingc && lkB === known.lk_xingc;
+  log(`lk_a ${short(lkA)}  ${lkA === known.lk_xingc ? "PASS" : "FAIL"}`);
+  log(`lk_b ${short(lkB)}  ${lkB === known.lk_xingc ? "PASS" : "FAIL"}`);
+
+  if (ctx.dryRun) {
+    log("[dry-run] 不备份、不起守护");
+    return lkOk ? 0 : 3;
+  }
+
+  ctx.dev.su("dd if=/dev/block/by-name/misc of=/sdcard/misc_before_ota.img bs=4096");
+  const miscOk = ctx.dev.su("[ -s /sdcard/misc_before_ota.img ] && echo yes").includes("yes");
+  log(`misc 备份 → /sdcard/misc_before_ota.img  ${miscOk ? "PASS" : "FAIL"}`);
+
+  push(ctx, path.join(KIT, "02-custom", "lk_xingc_748a4e10.img"), "/data/local/tmp/lk_patched.img");
+  push(ctx, path.join(REPO, "scripts", "lk-watch.sh"), "/data/adb/lk-watch.sh");
+  ctx.dev.su("chmod 755 /data/adb/lk-watch.sh");
+  ctx.dev.su("pkill -f lk-watch.sh");
+  ctx.dev.su("nohup sh /data/adb/lk-watch.sh >/dev/null 2>&1 &");
+  const running = ctx.dev.su("ps -A -o ARGS | grep -c lk-watch.sh").trim();
+  log(`LK 守护 → ${running && running !== "0" ? "running" : "not running"}`);
+
+  log("");
+  if (lkOk && miscOk) {
+    log("[READY] 现在去：设置 → 系统升级 → 本地升级 → 选全量包");
+    log("        装完提示重启先别点；重启后跑 add-flash ota-finish");
+    return 0;
+  }
+  log("[NO-GO] 先修上面 FAIL，再升级");
+  return 3;
+}
+
+/** 升级后（重启、无 root 时）：取件 → ksud boot-patch → 写回 → 闸门。 */
+export function cmdOtaFinish(ctx, target) {
+  if (!ctx.dev.hasRoot()) {
+    log("[x] ota-finish 需要 root。重启后没有 root 时，先做临时提权：");
+    log("    1) preload.so --full                     → uid=0 (dumpstate)");
+    log("    2) cathash_su -c scripts/late-load-ksu.sh → uid=0 (u:r:ksu:s0)");
+    log("    具体见 docs/RECORD-19.11-to-29.10-升级实录.md");
+    return 2;
+  }
+  push(ctx, path.join(REPO, "scripts", "ota-finish.sh"), "/data/local/tmp/ota-finish.sh");
+  ctx.dev.su("chmod 755 /data/local/tmp/ota-finish.sh");
+  const r = ctx.dev.su(`sh /data/local/tmp/ota-finish.sh ${target}`, 300_000);
+  for (const line of r.split(/\r?\n/)) if (line.trim()) log("    " + line);
+  if (!/boot-patch rc=0/.test(r)) {
+    log("[x] boot-patch 失败，未写回");
+    return 1;
+  }
+  log("");
+  return cmdGate(ctx, null);
+}
+
+// --------------------------------------------------------------------------
+// perf：性能上限 / 温控适配（on | off | status）
+// --------------------------------------------------------------------------
+
+const PERF_NODE = "/proc/powerhal_cpu_ctrl/perfserv_freq";
+const PERF_LOG = "/data/adb/power-unlock.log";
+const PERF_OFF = "/data/adb/power-unlock.off";
+const PERF_CONF = "/data/adb/power-policy.conf";
+const PERF_SVC = "/data/adb/service.d/99-power-unlock.sh";
+
+function readCaps(ctx) {
+  return [
+    ctx.dev.shell(`cat /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq`).trim(),
+    ctx.dev.shell(`cat /sys/devices/system/cpu/cpufreq/policy4/scaling_max_freq`).trim(),
+    ctx.dev.shell(`cat /sys/devices/system/cpu/cpufreq/policy7/scaling_max_freq`).trim(),
+  ];
+}
+
+function thermalSnapshot(ctx) {
+  const ts = ctx.dev.shell("dumpsys thermalservice");
+  const th = (ts.match(/Thermal Status:\s*(\d+)/) || [])[1] ?? "?";
+  const pick = (name) => {
+    const m = ts.match(new RegExp(`mValue=([\\d.]+),\\s*mType=\\d+,\\s*mName=${name}`));
+    return m ? Number(m[1]).toFixed(1) : "?";
+  };
+  return { th, skin: pick("SKIN"), batt: pick("BATTERY") };
+}
+
+export async function cmdPerf(ctx, action) {
+  const a = String(action || "status").toLowerCase();
+  if (a === "status") {
+    const { th, skin, batt } = thermalSnapshot(ctx);
+    const [c0, c4, c7] = readCaps(ctx);
+    const running = ctx.dev.su("ps -A -o ARGS | grep -c \"[s]h /data/adb/service.d/99-power-unlock.sh\"").trim();
+    const off = ctx.dev.shell(`[ -e ${PERF_OFF} ] && echo yes || echo no`).trim();
+    const last = ctx.dev.su(`tail -n 5 ${PERF_LOG}`).trim().split(/\r?\n/).filter(Boolean).pop() ?? "-";
+    const conf = ctx.dev.su(`[ -f ${PERF_CONF} ] && echo yes || echo no`).trim();
+
+    log("");
+    log(table(
+      [
+        ["keeper", running && running !== "0" ? `running (${running})` : "not running"],
+        ["关闭标记", off === "yes" ? "存在（已关闭）" : "无"],
+        ["配置文件", conf === "yes" ? PERF_CONF : "缺失（用内置默认）"],
+        ["Thermal Status", th],
+        ["外壳温度", `${skin} C`],
+        ["电池温度", `${batt} C`],
+        ["小核上限", `${Number(c0) / 1e6} GHz`],
+        ["中核上限", `${Number(c4) / 1e6} GHz`],
+        ["大核上限", `${Number(c7) / 1e6} GHz`],
+        ["最近一次带切换", last],
+      ],
+      ["项目", "值"],
+    ));
+    log("");
+    return 0;
+  }
+
+  if (!ctx.dev.hasRoot()) {
+    log("[x] perf on/off 需要 root");
+    return 2;
+  }
+
+  if (a === "on") {
+    const ok1 = push(ctx, path.join(REPO, "scripts", "power-unlock.sh"), "/data/local/tmp/power-unlock.sh");
+    const ok2 = push(ctx, path.join(REPO, "scripts", "power-policy.conf"), "/data/local/tmp/power-policy.conf");
+    if (!ok1 || !ok2) {
+      log("[x] 推送脚本/配置失败");
+      return 1;
+    }
+    if (ctx.dryRun) {
+      log("[dry-run] 不写入设备");
+      return 0;
+    }
+    ctx.dev.su(`mkdir -p /data/adb/service.d`);
+    ctx.dev.su(`cp /data/local/tmp/power-policy.conf ${PERF_CONF}`);
+    ctx.dev.su(`cp /data/local/tmp/power-unlock.sh ${PERF_SVC} && chmod 755 ${PERF_SVC}`);
+    ctx.dev.su(`rm -f ${PERF_OFF}`);
+    ctx.dev.su("pkill -f power-unlock.sh");
+    ctx.dev.su(`nohup sh ${PERF_SVC} >/dev/null 2>&1 &`);
+    await new Promise((r) => setTimeout(r, 3000));
+    const [c0, c4, c7] = readCaps(ctx);
+    const running = ctx.dev.su("ps -A -o ARGS | grep -c \"[s]h /data/adb/service.d/99-power-unlock.sh\"").trim();
+    log(`keeper : ${running && running !== "0" ? "running" : "not running"}`);
+    log(`上限   : ${Number(c0) / 1e6} / ${Number(c4) / 1e6} / ${Number(c7) / 1e6} GHz`);
+    log("[OK] perf 已开启（开机自启；关闭用 add-flash perf off）");
+    return 0;
+  }
+
+  if (a === "off") {
+    ctx.dev.su(`touch ${PERF_OFF}`);
+    ctx.dev.su("pkill -f power-unlock.sh");
+    ctx.dev.su(`echo "0 1500000 2100000" > ${PERF_NODE}`);
+    ctx.dev.su(`echo "4 2000000 2500000" > ${PERF_NODE}`);
+    ctx.dev.su(`echo "7 300000 2450000" > ${PERF_NODE}`);
+    await new Promise((r) => setTimeout(r, 1000));
+    const [c0, c4, c7] = readCaps(ctx);
+    log(`上限已恢复原厂：${Number(c0) / 1e6} / ${Number(c4) / 1e6} / ${Number(c7) / 1e6} GHz`);
+    log("[OK] perf 已关闭（标记文件存在，重启后也不会自动开启）");
+    return 0;
+  }
+
+  log(`[x] 未知动作: ${action}（on | off | status）`);
+  return 2;
+}

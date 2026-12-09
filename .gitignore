@@ -1,0 +1,44 @@
+# 忽略规则（公开仓库版）
+#
+# 原则：仓库只放"能公开的脚本与文档"，固件/工具/二进制一律本地自备。
+
+# ---- 固件全量包（GB 级；只记录官方链接与 sha256） ----
+firmware/
+*.zip
+
+# ---- 厂商分区镜像（版权归厂商；请自行从固件提取或从设备 dump） ----
+*.img
+kit/01-stock/*.img
+kit/02-custom/*.img
+kit/03-bcb/*.img
+kit/08-root-flash/*.img
+kit/04-backup-*/
+kit/*/04-backup-*/
+kit/ota-guard/
+ota-guard/
+
+# ---- 第三方工具与 APK（体积大 / 许可不同 / 可能含敏感能力） ----
+kit/05-apks/
+kit/06-nebumtk/
+kit/**/platform-tools/
+*.apk
+*.exe
+*.dll
+*.pyd
+*.so
+*.ko
+
+# ---- 运行期产物与临时文件 ----
+_tmp_*
+*.log
+tmp/
+.tmp/
+node_modules/
+__pycache__/
+*.pyc
+
+# ---- 编辑器 / 系统 ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

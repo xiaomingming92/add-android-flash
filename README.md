@@ -1,0 +1,175 @@
+# add-flash
+
+> vivo X300（PD2509 / V2509A / MT6993）的 **升级保 root** 工具：只写最小必要分区，
+> 每一步都能判定、能回滚；不做整包刷写，不碰用户数据。
+
+- npm：`@add-coder/add-flash`（Node 26 / Volta pin `26.13.1`）
+- 仓库：`add-android-flash` ｜ 包：`add-flash` ｜ 命令：`add-flash`
+- 状态：**PD2509B_A_16.0.29.10.W10 实测通过**（解锁 + KernelSU + 双槽补丁 LK）
+- 许可：MIT
+
+---
+
+## 1. 它解决什么问题
+
+A/B 设备的系统升级有三个坑，社区方案大多只解决一个：
+
+| 坑 | 后果 | 本工具的对策 |
+|---|---|---|
+| 官方 OTA 会覆盖目标槽的 `lk` | **已解锁 + 原厂 LK = 变砖**（写入能力丢失） | `lk` 守护脚本，200ms 轮询，安装期把补丁 LK 改回去 |
+| 官方 OTA 不注入 `init_boot` | 升级完就丢 root | `ota-finish`：取原厂 `init_boot` → KSU 打补丁 → 写回 |
+| 重启前没验证 | 带着错误状态进新系统 | `gate`：三项闸门（LK / init_boot / misc 备份）全绿才允许重启 |
+
+实测记录（19.11 → 29.10 全程）见 [`docs/RECORD-19.11-to-29.10-升级实录.md`](docs/RECORD-19.11-to-29.10-升级实录.md)。
+
+---
+
+## 2. 快速开始
+
+```bash
+npm i -g @add-coder/add-flash
+
+add-flash status                  # 只读：设备 / 构建 / 槽 + 两槽 init_boot/lk 哈希
+add-flash verify                  # 只读：当前是否可安全重启（需要 root）
+add-flash gate                    # 重启前闸门（需要 root）
+```
+
+工具默认在自身目录下找 `kit/`（`01-stock` / `02-custom` 等）；也可显式指定：
+
+```bash
+ADDFLASH_KIT=/path/to/kit add-flash status
+```
+
+---
+
+## 3. 命令
+
+| 动词 | 作用 | 需要 root |
+|---|---|---|
+| `status` | 设备/构建/槽 + 两槽哈希与判定（只读） | 否 |
+| `verify` | 判定能否安全重启 | 是 |
+| `gate` | 重启前三项闸门：`lk` 补丁版 / `init_boot` 就绪 / `misc` 备份 | 是 |
+| `flash` | 刷活动槽 `init_boot`（走 fastbootd）→ 重启 → 验证 root | 是 |
+| `restore` | 活动槽写回原厂 `init_boot`（撤销 root） | 是 |
+| `upgrade` | 把 root 写进**对槽**（OTA 目标槽），不重启 | 是 |
+| `lk` | 把 `lk` 写进指定槽（搬根，高危） | 是 |
+| `ota-prepare` | 升级前：备份 `misc` + 校验两槽 LK + 起 LK 守护 | 是 |
+| `ota-finish` | 升级后：取 `init_boot` → `ksud boot-patch` → 写回 → 闸门 | 是 |
+| `perf` | 性能上限与温控适配：`perf on` / `perf off` / `perf status` | 是 |
+
+选项：`--image`、`--target other|a|b`、`--expect-init-boot`、`--yes`、`--dry-run`、`--force`。
+
+退出码：`0` 成功 / `1` 失败 / `2` 用法或前置条件不满足 / `3` 判定为危险（拒绝执行）。
+
+---
+
+## 4. 两条典型工作流
+
+### 4.1 升级保 root
+
+```bash
+add-flash ota-prepare                 # 备份 misc、校验 LK、起 200ms 守护
+#  → 设置 → 系统升级 → 本地升级 → 选全量包
+add-flash ota-finish --target a       # 重启后执行：取件 → 打补丁 → 写回
+add-flash gate --expect-init-boot <修补产物>
+# → 全绿后再手动重启
+```
+
+⚠️ 虚拟 A/B 的硬约束：**OTA 合并后旧槽的逻辑分区会被删除**，升级事实上是不可逆的。
+详见 [`docs/WORKFLOW-解锁机的定制升级.md`](docs/WORKFLOW-解锁机的定制升级.md)。
+
+### 4.2 性能上限恢复 + 温控适配
+
+```bash
+add-flash perf status     # 看当前上限 / 温度 / keeper 状态
+add-flash perf on         # 恢复硬件满频（2.7/3.5/4.21 GHz）+ 按温度分带
+add-flash perf off        # 恢复原厂（2.1/2.5/2.45 GHz）
+```
+
+原理与实测数据：厂商把大核上限压在 **58%**（2.45/4.21 GHz），
+入口是 `/proc/powerhal_cpu_ctrl/perfserv_freq`（三元组 `<cpu> <min> <max>`）。
+详见 [`docs/PERF-性能上限排查.md`](docs/PERF-性能上限排查.md) 与
+[`docs/PERF-温控实测-v2.md`](docs/PERF-温控实测-v2.md)。
+
+---
+
+## 5. 文档索引
+
+**主线（建议按顺序读）**
+
+| 文档 | 内容 |
+|---|---|
+| [`docs/RECORD-19.11-to-29.10-升级实录.md`](docs/RECORD-19.11-to-29.10-升级实录.md) | 一次完整升级的实录（含失败路线与哈希） |
+| [`docs/WORKFLOW-解锁机的定制升级.md`](docs/WORKFLOW-解锁机的定制升级.md) | 解锁机 vs 未解锁机的路线分界、四阶段流程 |
+| [`docs/PRINCIPLE-升级保root的底层原理.md`](docs/PRINCIPLE-升级保root的底层原理.md) | 引导链与 A/B 的底层原理 |
+| [`docs/HANDBOOK-系统升级.md`](docs/HANDBOOK-系统升级.md) | 升级手册（官方直链 + sha256 + 常见故障） |
+
+**性能与温控**
+
+| 文档 | 内容 |
+|---|---|
+| [`docs/PERF-性能上限排查.md`](docs/PERF-性能上限排查.md) | 58% 上限的定位过程与最终写入口 |
+| [`docs/PERF-温控实测-v2.md`](docs/PERF-温控实测-v2.md) | 冷基线扫频、饱和点、v3 适配函数与验证 |
+| [`docs/PERF-满载耐久实测.md`](docs/PERF-满载耐久实测.md) | 满载 6 分钟的频率/温控/温度曲线 |
+
+**安全与事故**
+
+| 文档 | 内容 |
+|---|---|
+| [`docs/SECURITY-SystemHelper-实测与处置.md`](docs/SECURITY-SystemHelper-实测与处置.md) | 运营商遥测组件的实测与处置 |
+| [`docs/MODULE-月虹一键隐藏-v5.5.5-解读.md`](docs/MODULE-月虹一键隐藏-v5.5.5-解读.md) | 一个隐藏模块的行为解读 |
+| [`docs/INCIDENTS-事故登记.md`](docs/INCIDENTS-事故登记.md) | 事故与踩坑登记（INC-xxx） |
+
+**工程与背景**
+
+| 文档 | 内容 |
+|---|---|
+| [`docs/add-flash-root-重构设计.md`](docs/add-flash-root-重构设计.md) | 工具本体的七维设计（业务/交互/数据/流/控制/裁决/算法） |
+| [`docs/ASSESSMENT-29.10-升级评估.md`](docs/ASSESSMENT-29.10-升级评估.md) | 29.10 升级前的风险评估 |
+| [`docs/PROJECT-SUMMARY.md`](docs/PROJECT-SUMMARY.md) | 项目总览 |
+| [`docs/TOOLS-工具与开源项目清单.md`](docs/TOOLS-工具与开源项目清单.md) | 用到的第三方工具与开源项目 |
+| [`docs/ASSETS-本地资产清单与生成方法.md`](docs/ASSETS-本地资产清单与生成方法.md) | 不入库的资产：清单、生成脚本、维护方法 |
+| [`docs/README-NEBUMTK-解锁记录与最佳实践.md`](docs/README-NEBUMTK-解锁记录与最佳实践.md) | 解锁过程记录 |
+| [`docs/ECOSYSTEM.md`](docs/ECOSYSTEM.md) | 同一 `add-` 范式下的其它项目 |
+| [`docs/firmware-sha256.txt`](docs/firmware-sha256.txt) | 固件哈希清单（不含固件本体） |
+
+---
+## 6. 安全边界
+
+- **只用已解锁设备**。未解锁设备请勿套用本文档中的任何写分区操作。
+- `lk` 是"写权限的载体"：已解锁却刷入原厂 LK 会进入"循环重启 + 写入被拒"状态（INC-001）。
+- `perf on` 会接管温控：热的时候按实测曲线降频，但**持续满载温度一定会上来**，这是物理限制。
+- 工具默认**只读优先**：`status` / `verify` / `gate` 不写设备；写操作都要 `--yes` 或交互确认。
+
+---
+
+## 7. 不包含什么（以及怎么自己生成）
+
+为遵守许可与体积约束，仓库**不包含**二进制资产，但每一项都有可执行的生成方法：
+
+| 资产 | 获取方式 |
+|---|---|
+| vivo 固件全量包 | 官方直链 + sha256，见 [`docs/HANDBOOK-系统升级.md`](docs/HANDBOOK-系统升级.md)、[`docs/firmware-sha256.txt`](docs/firmware-sha256.txt) |
+| 设备分区镜像（lk / boot / init_boot / vbmeta / misc） | `scripts/dump-assets.sh`（root 下一键 dump + 生成 manifest） |
+| KSU 修补后的 `init_boot` | `ksud boot-patch`（`add-flash ota-finish` 内部即调用它） |
+| 平台工具 `adb` / `fastboot` | Android SDK Platform-Tools（自行安装） |
+| 第三方 APK / 漏洞 payload | 各自官方渠道；仓库只记录用途与版本 |
+
+**完整清单、已知参照哈希、升级后的维护步骤**：
+[`docs/ASSETS-本地资产清单与生成方法.md`](docs/ASSETS-本地资产清单与生成方法.md)。
+
+如果确实需要分发镜像（不进 git 历史）：
+`scripts/make-release-assets.ps1` 会打包成 Release 附件，并附带版权声明与 `SHA256SUMS.txt`。
+仓库里的 `kit/` 只保留**脚本与说明**；本地放入固件与工具后即可使用。
+
+---
+
+## 8. License
+
+MIT。第三方组件声明见 [`NOTICE.md`](NOTICE.md)。
+
+## 9. 参与
+
+- 贡献指南：[`CONTRIBUTING.md`](CONTRIBUTING.md)（含硬性规则：不放二进制、不放个人数据、不写未实测结论）
+- 提问题：用 Issue 模板（bug / feature）
+- CI：`npm test` + `pack:check` + **二进制扫描** + **敏感信息扫描**（每次 PR 都会跑）
