@@ -31,6 +31,7 @@
 
 | 项目 | 链接 | 用途 | 局限 |
 |---|---|---|---|
+| **NebuSec / CyberMeowfia** | [GitHub](https://github.com/NebuSec/CyberMeowfia)｜[CVE-2026-43074 PoC 目录](https://github.com/NebuSec/CyberMeowfia/tree/main/security-research/Ndays) | 本机临时提权所用漏洞（CVE-2026-43074，Android LPE）的**原始 PoC 出处**；`preload.so` 即该漏洞的适配产物（酷安作者完成设备适配） | 上游 PoC 面向 Pixel；本机可用的 `.so` 是第三方适配版，仓库不重分发 |
 | **KernelSU** | [tiann/KernelSU](https://github.com/tiann/KernelSU) | `ksud boot-patch` / `ksud late-load` 的语义与参数；LKM 模式的工作方式 | 官方只支持 GKI；vivo 需要定制管理器（`me.inkdye.vivoksu`） |
 | **LineageOS update_engine** | [LineageOS/android_system_update_engine](https://github.com/LineageOS/android_system_update_engine) | `error_code.h`：`kSignedDeltaPayloadExpectedError = 17` 的定义 | 非 vivo 分支，错误码语义需与 AOSP 对照 |
 | **AOSP update_engine** | [platform/system/update_engine](https://android.googlesource.com/platform/system/update_engine/) | `delta_performer.cc` 的验签流程、payload v2 的签名位置 | 与 vivo 私有改动的差异不可知 |
@@ -72,3 +73,34 @@
 | [`PERF-性能上限排查.md`](PERF-性能上限排查.md) | 58% 上限的定位与最终写入口 |
 | [`PERF-温控实测-v2.md`](PERF-温控实测-v2.md) | 冷基线扫频与 v3 适配函数 |
 | [`RECON-解锁前基线.md`](RECON-解锁前基线.md) | 解锁前该采什么、怎么判 |
+
+---
+
+## 六、本地资料（不在仓库、无公开链接）
+
+以下是研究过程中在**本机**形成的资料。它们不能公开分发（含厂商内容/工具解包/个人信息），
+但登记在此，便于复现时知道"去哪里找什么"。
+
+| 本地路径（相对 `~/ai/vivo/`） | 是什么 | 与研究的关系 |
+|---|---|---|
+| `vivo iQOO解锁/教程/vivo解锁root教程.docx` | 教程资源包里的解锁流程文档 | 解锁（非刷机）步骤的原始出处 |
+| `NEBUMTK-static-inspection-20261118/` | NEBUMTK 工具的 PyInstaller 解包（`nebumtk_unlock_tools/`、`cryptography/`、`PySide6/`、`workspace/`） | 静态分析 LK 修补动作（`patch:xingc-*`）的依据 |
+| `nebumtk-nut-oss/` | 另一个工作区：含 `docs/`（`PROVENANCE.md`、`LICENSING_AND_PROTECTION.md`、`OFFLINE_RELEASE_DESIGN.md`）、`native/preload_wrapper/`、`sakisu/` | 溯源与再分发边界的研究记录 |
+| `PD2509-partitions-20261207-160705/`、`PD2509-19.11-archive-20261208/`、`PD2509-misc-backup-*` | 本地分区备份（含 `manifest.json`） | 哈希基线的来源（不入库，见 `ASSETS` 文档） |
+| `PD2509-29.10-inspect-20261209/` | 29.10 包的解包/检查产物 | 升级前评估的证据 |
+| `inspect-systemhelper/`、`inspect-moonbow-v5.5.5/` | 两个 APK 的静态检查产物 | 安全与模块两篇文档的原始材料 |
+| `apk/` | 第三方 APK（时光荚、Shark、速琪、KSU 管理器等） | 仅本地留存；仓库不重分发 |
+
+> 这些目录**都不进 git**（`.gitignore` 已覆盖镜像/APK/备份类文件）。
+
+---
+
+## 七、登记口径（为什么有些只写了名字）
+
+会话记录（DSH 本地缓存）只保留**每轮 120 字的大纲摘要**，无法完整还原某次会话里引用过的全部链接。
+因此本文件采用两条口径：
+
+1. **能从缓存/文档里确认的**：给完整链接与结论；
+2. **只能确认"用过"但链接已不可考的**：写清名称与用途，并标注"链接待补"。
+
+如果你手上有某次会话里引用过的清单，欢迎直接提 Issue 或 PR 补进这张表。
