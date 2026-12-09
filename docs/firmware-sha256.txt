@@ -1,5 +1,20 @@
-start 2026-12-09T08:58:27.6976588+08:00
-fd6cad300461010f79c9be94b1a79bed9131cbee8d2a03aea13094c9e88fe10e  PD2509B_A_16.0.19.11.W10-update-full.zip
-18bfed0db3b1fe755e9c07a4a86c38c9a186fbbaad908adc3a6a5389ef479634  PD2509B_A_16.0.29.10.W10-update-full.zip
-472939f8b0537cba116cdd2da563895165fd6527384062fc67aa80ad2b4ad532  PD2509B_A_16.0.30.20.W10-update-full.zip
-done 2026-12-09T08:59:05.7435952+08:00
+# vivo PD2509（X300）固件哈希清单
+#
+# 本文件只记录哈希与链接，不含固件本体（单包 13~14 GB）。
+# 校验：sha256sum <文件>，与下表逐字节一致才算完整包。
+#
+# 官方分发域名：sysuptxdl.vivo.com.cn（无鉴权直链；完整链接见 HANDBOOK-系统升级.md §8）
+# 采集日期：2026-12-09
+#
+# 格式：<sha256>  <bytes>  <build>  <文件名>  [备注]
+
+fd6cad300461010f79c9be94b1a79bed9131cbee8d2a03aea13094c9e88fe10e  14065309033  16.0.19.11.W10  PD2509B_A_16.0.19.11.W10-update-full.zip
+18bfed0db3b1fe755e9c07a4a86c38c9a186fbbaad908adc3a6a5389ef479634  14238079667  16.0.29.10.W10  PD2509B_A_16.0.29.10.W10-update-full.zip
+1c96995fe47e59a4b1176691b4ed63f6bce1aa02808d59f0ea1dad27ff1cd89d  14187423243  16.0.28.36.W10  PD2509_A_16.0.28.36.W10-update-full.zip
+472939f8b0537cba116cdd2da563895165fd6527384062fc67aa80ad2b4ad532  14336426297  16.0.30.20.W10  PD2509B_A_16.0.30.20.W10-update-full.zip  dota(增量)
+
+# 直链（官方 OTA 分发，2026-12-09 可用）
+#
+# 16.0.19.11  https://sysuptxdl.vivo.com.cn/upgrade/oem/files/2025102507490279bca7e8bbe9655549717ea03d2a02b4.zip
+# 16.0.29.10  https://sysuptxdl.vivo.com.cn/upgrade/oem/files/202607242127205ad35518e5c50507d7a77c8c34fa97d5.zip
+# 16.0.28.36  https://sysuptxdl.vivo.com.cn/upgrade/oem/files/20260710021750f8f49ab0f0fb659c1bfa678474e94b17.zip

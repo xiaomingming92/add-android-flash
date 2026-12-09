@@ -11,7 +11,16 @@
 
 | 名称 | 链接 | 我们从中确认了什么 | 局限 |
 |---|---|---|---|
+| **弹面面 · VIVO X300 临时root教程**（本项目的直接起点） | [原帖](https://www.coolapk.com/feed/73311873) ｜ [镜像](https://www.coolapk1s.com/feed/73311873) | ① 临时 root 的完整三步：`preload.so` 推送 → 重启后静置到息屏 → `--full` 取得 `cathash_su`；② 再用 `libksud.so late-load --allow-shell --package-name <包名>` 进入 KSU「越狱模式」；③ 29.10 官方直链；④ 文中注明 `preload.so` 出自 **@fl_starry / @酷狗贼**，思路来自 **@上之湖水** | 酷安正文需登录（这里用镜像）；文中包名是通用的 `me.weishu.kernelsu`，我们这台是 vivo 定制管理器 `me.inkdye.vivoksu`，**需替换包名**；仓库不重分发 `preload.so` |
 | AC极光_Official · 保留分区升级的思路 | [coolapk1s 镜像 feed/73163151](https://www.coolapk1s.com/feed/73163151) | ① "假回锁 + 官方包 + 保留 `abl`/`init_boot`"可以保数据保 root；② 改过 `dtbo` 的保留 `dtbo`、改过基带的保留 `modemfw`；③ 时光荚这个工具的存在与用途 | 酷安原帖需登录且会变动，这里用镜像站；内容属经验分享，非技术规范 |
+
+> **我们对教程做的改动**（都被实测验证过）：
+>
+> 1. 包名换成 `me.inkdye.vivoksu`（vivo 定制 KernelSU）；
+> 2. 取件之后没有停在"临时 root"，而是用 `ksud boot-patch` 生成永久 root 的 `init_boot` 并写回；
+> 3. 用 `cathash_su -c <脚本>` 而不是内联命令（adb 会拆掉带空格的引号参数）。
+>
+> 实测记录见 [`RECORD-19.11-to-29.10-升级实录.md`](RECORD-19.11-to-29.10-升级实录.md) §3–§4。
 
 > 我们**没有**采用"保留分区"方案——实测它在 vivo 上会因改写 payload 导致签名丢失（错误码 17），
 > 最终改为"官方升级 + 安装期 LK 守护 + 事后补 root"，见 `docs/RECORD-19.11-to-29.10-升级实录.md` §2。
