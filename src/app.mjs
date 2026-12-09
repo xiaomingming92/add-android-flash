@@ -350,22 +350,30 @@ export async function cmdPerf(ctx, action) {
     const last = ctx.dev.su(`tail -n 5 ${PERF_LOG}`).trim().split(/\r?\n/).filter(Boolean).pop() ?? "-";
     const conf = ctx.dev.su(`[ -f ${PERF_CONF} ] && echo yes || echo no`).trim();
 
+    // 大核：原厂上限 2.45 GHz，硬件满频 4.21 GHz
+    const STOCK_BIG = 2450000;
+    const HW_BIG = 4210000;
+    const big = Number(c7) || 0;
+    const pctOfHw = Math.round((big / HW_BIG) * 100);
+    const vsStock = big >= STOCK_BIG ? `+${Math.round((big / STOCK_BIG - 1) * 100)}%` : `${Math.round((big / STOCK_BIG - 1) * 100)}%`;
+
     log("");
     log(table(
       [
+        ["大核上限", `${(big / 1e6).toFixed(2)} GHz  （原厂 ${(STOCK_BIG / 1e6).toFixed(2)} GHz / 满频 ${(HW_BIG / 1e6).toFixed(2)} GHz）`],
+        ["对照", `满频的 ${pctOfHw}%　相对原厂 ${vsStock}`],
+        ["中核 / 小核", `${(Number(c4) / 1e6).toFixed(2)} / ${(Number(c0) / 1e6).toFixed(2)} GHz`],
         ["keeper", running && running !== "0" ? `running (${running})` : "not running"],
         ["关闭标记", off === "yes" ? "存在（已关闭）" : "无"],
-        ["配置文件", conf === "yes" ? PERF_CONF : "缺失（用内置默认）"],
         ["Thermal Status", th],
-        ["外壳温度", `${skin} C`],
-        ["电池温度", `${batt} C`],
-        ["小核上限", `${Number(c0) / 1e6} GHz`],
-        ["中核上限", `${Number(c4) / 1e6} GHz`],
-        ["大核上限", `${Number(c7) / 1e6} GHz`],
+        ["外壳 / 电池", `${skin} C / ${batt} C`],
         ["最近一次带切换", last],
+        ["配置文件", conf === "yes" ? PERF_CONF : "缺失（用内置默认）"],
       ],
       ["项目", "值"],
     ));
+    log("");
+    log("回退：add-flash perf off   （上限写回原厂 2.45 GHz，重启也不再自动开启）");
     log("");
     return 0;
   }

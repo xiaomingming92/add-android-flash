@@ -108,7 +108,8 @@ export async function main(argv0 = process.argv.slice(2)) {
     log("[x] 没有找到设备（adb / fastboot 都没有）");
     return 1;
   }
-  log(`设备 : ${dev.serial}   （${dev.mode}）`);
+  // 序列号不打印：issue 里贴输出时不应泄露设备标识
+  log(`设备 : ${dev.mode}（serial 已隐藏）`);
 
   const ctx = app.preflight(dev, Boolean(flags.yes), Boolean(flags["dry-run"]));
   if (verb === "status") return app.cmdStatus(ctx);
