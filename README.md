@@ -99,6 +99,7 @@ add-flash perf off        # 恢复原厂（2.1/2.5/2.45 GHz）
 
 | 文档 | 内容 |
 |---|---|
+| [`docs/RECON-解锁前基线.md`](docs/RECON-解锁前基线.md) | **动手前先读**：采什么、阈值怎么判、什么不可再生 |
 | [`docs/RECORD-19.11-to-29.10-升级实录.md`](docs/RECORD-19.11-to-29.10-升级实录.md) | 一次完整升级的实录（含失败路线与哈希） |
 | [`docs/WORKFLOW-解锁机的定制升级.md`](docs/WORKFLOW-解锁机的定制升级.md) | 解锁机 vs 未解锁机的路线分界、四阶段流程 |
 | [`docs/PRINCIPLE-升级保root的底层原理.md`](docs/PRINCIPLE-升级保root的底层原理.md) | 引导链与 A/B 的底层原理 |
@@ -127,7 +128,8 @@ add-flash perf off        # 恢复原厂（2.1/2.5/2.45 GHz）
 | [`docs/add-flash-root-重构设计.md`](docs/add-flash-root-重构设计.md) | 工具本体的七维设计（业务/交互/数据/流/控制/裁决/算法） |
 | [`docs/ASSESSMENT-29.10-升级评估.md`](docs/ASSESSMENT-29.10-升级评估.md) | 29.10 升级前的风险评估 |
 | [`docs/PROJECT-SUMMARY.md`](docs/PROJECT-SUMMARY.md) | 项目总览 |
-| [`docs/TOOLS-工具与开源项目清单.md`](docs/TOOLS-工具与开源项目清单.md) | 用到的第三方工具与开源项目 |
+| [`docs/TOOLS-工具与开源项目清单.md`](docs/TOOLS-工具与开源项目清单.md) | 本地工具清单（路径 / 哈希 / 性质） |
+| [`docs/REFS-参考资料登记.md`](docs/REFS-参考资料登记.md) | 酷安 / GitHub / 镜像站 / 文章的登记与局限说明 |
 | [`docs/ASSETS-本地资产清单与生成方法.md`](docs/ASSETS-本地资产清单与生成方法.md) | 不入库的资产：清单、生成脚本、维护方法 |
 | [`docs/README-NEBUMTK-解锁记录与最佳实践.md`](docs/README-NEBUMTK-解锁记录与最佳实践.md) | 解锁过程记录 |
 | [`docs/ECOSYSTEM.md`](docs/ECOSYSTEM.md) | 同一 `add-` 范式下的其它项目 |

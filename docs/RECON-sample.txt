@@ -1,0 +1,66 @@
+# add-flash recon (只读采集；序列号类已掩码)
+# date=<采集时间>
+
+[build]
+model=V2509A
+device=PD2509
+product=PD2509
+hardware=mt6993
+build_id=PD2509B_A_16.0.29.10.W10
+incremental=compiler260724175823
+security=2026-06-01
+sdk=36
+fingerprint=vivo/PD2509/PD2509:16/BP2A.250605.031.A3_V000L1/compiler260724175823:user/release-keys
+kernel=6.12.58-android16-6-g0a092cc0037a-abogki521987229-4k
+soc=MT6993
+
+[boot]
+slot=_a
+flash_locked=0
+verifiedbootstate=orange
+vbmeta_device_state=unlocked
+bootloader=
+arb=
+# 注：ARB 等级设备属性通常不暴露，只能从固件 metadata.pb 读（见文档 §2）
+hw_country=
+[boot] fastboot 变量（需在 bootloader/fastbootd 下另跑，见文档）
+
+[ids 已脱敏]
+serialno_masked=****(len=15)
+boot_serialno=****(len=15)
+android_id=****(len=15)
+
+[root / security]
+su_path=/system/bin/su
+su_uid=uid=0(root)_gid=0(root)_groups=0(root)_context=u:r:ksu:s0
+selinux=Enforcing
+ksu_prop=
+
+[storage]
+by_name_count=116
+part_super_bytes=536870912
+part_lk_a_bytes=16777216
+part_lk_b_bytes=16777216
+part_init_boot_a_bytes=8388608
+part_init_boot_b_bytes=8388608
+part_boot_a_bytes=100663296
+part_boot_b_bytes=100663296
+part_vbmeta_a_bytes=8388608
+
+[thermal / perf]
+thermal_zones=85
+cpu0_hwmax=2700000
+cpu0_max=2700000
+cpu4_hwmax=3500000
+cpu4_max=3500000
+cpu7_hwmax=4210000
+cpu7_max=4210000
+perf_node=present
+
+[可选：需要 root 的哈希（没有 root 时为空）]
+sha256_lk_a=748a4e10b57d8f6e49a0f0d6279d49ba53fd9d82bb3d6e20dfa4a8fd8b3638a1
+sha256_lk_b=748a4e10b57d8f6e49a0f0d6279d49ba53fd9d82bb3d6e20dfa4a8fd8b3638a1
+sha256_init_boot_a=b9f12fb3c4bdad639b8b6da8cdab827b70a2aaa24572fb1b1c83a8047292cd59
+sha256_init_boot_b=4bbae6434154f93f4ecf0e72358549b8f8a84bf3ae262e578e0b58150a202076
+
+# 已写入: /sdcard/add-flash-recon.txt
