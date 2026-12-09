@@ -60,6 +60,7 @@
 
 | 名称 | 链接 | 用途 | 说明 |
 |---|---|---|---|
+| **Bilibili ·（补档）vivo 新天玑处理器秒解 BL + root 免费工具教程** | [BV12Kh36dEU7](https://www.bilibili.com/video/BV12Kh36dEU7)｜[短链 b23.tv/eZ6NNXu](https://b23.tv/eZ6NNXu) | **可视化教程**：把"秒解 BL + root"的完整工具链演示了一遍，是本地 `vivo iQOO解锁/` 资料的直接对应物 | 视频形态，非规范；链接可能失效，故同时登记 BV 号与短链 |
 | CSDN · OriginOS 7 升级教程 | [原文链接](https://blog.csdn.net/)（按标题检索） | 了解 vivo 升级倒计时、跨版本 `vendor_boot` 兼容等坑 | **仓库不存档全文**（版权），只在本项目文档里转述结论并标注来源 |
 | MTK OTA payload 结构参考 | [AOSP update_engine 文档](https://android.googlesource.com/platform/system/update_engine/) | payload v1/v2 布局、签名区位置 | 官方文档，最可靠 |
 
@@ -85,7 +86,7 @@
 
 | 本地路径（相对 `~/ai/vivo/`） | 是什么 | 与研究的关系 |
 |---|---|---|
-| `vivo iQOO解锁/教程/vivo解锁root教程.docx` | 教程资源包里的解锁流程文档 | 解锁（非刷机）步骤的原始出处 |
+| `vivo iQOO解锁/教程/vivo解锁root教程.docx` | 解锁流程教程文档（本地整理版） | **内容源自 @fl_starry / @酷狗贼 / @上之湖水 等人的工作**，经图文/视频教程整理；我们只是整理与存档，不代表原创 |
 | `NEBUMTK-static-inspection-20261118/` | NEBUMTK **发行版二进制**的 PyInstaller 解包（`nebumtk_unlock_tools/`、`cryptography/`、`PySide6/`、`workspace/`） | 静态分析 LK 修补动作（`patch:xingc-*`）的依据；**源码在** [`XingChenRS/nebumtk-nut-oss`](https://github.com/XingChenRS/nebumtk-nut-oss)（AGPL-3.0），但该仓库 Releases 为空，手上这份 exe 来自教程资源包 |
 | `nebumtk-nut-oss/` | GitHub 公开库 `XingChenRS/nebumtk-nut-oss` 的本地克隆（`.git/config` 的 origin 可查） | 溯源与再分发边界的研究记录；AGPL，仅阅读不引用 |
 | `PD2509-partitions-20261207-160705/`、`PD2509-19.11-archive-20261208/`、`PD2509-misc-backup-*` | 本地分区备份（含 `manifest.json`） | 哈希基线的来源（不入库，见 `ASSETS` 文档） |
@@ -106,3 +107,30 @@
 2. **只能确认"用过"但链接已不可考的**：写清名称与用途，并标注"链接待补"。
 
 如果你手上有某次会话里引用过的清单，欢迎直接提 Issue 或 PR 补进这张表。
+---
+
+## 八、署名与致谢（按贡献性质）
+
+这项工作**不是从零开始的**。本仓库记录的是"验证、修正、工具化"，
+而下面这些人是**原始路径的打通者**：
+
+| 贡献者 | 贡献 | 出处 |
+|---|---|---|
+| **@fl_starry** | 公开了可用于临时提权的 `preload.so`（漏洞适配产物） | 酷安 / 教程资源包 |
+| **@酷狗贼** | 同上，共同公开该 `so` | 酷安 / 教程资源包 |
+| **@上之湖水** | 提出"秒解 + 临时 root + 加载 KernelSU"的整体思路 | 酷安 / 视频教程 |
+| **弹面面** | 酷安图文教程《VIVO X300 临时root教程》，把步骤写成可照做的形式 | [feed/73311873](https://www.coolapk.com/feed/73311873) |
+| **Bilibili 教程作者**（补档视频） | 可视化演示整条工具链，降低了理解门槛 | [BV12Kh36dEU7](https://www.bilibili.com/video/BV12Kh36dEU7) |
+| **XingChenRS（雾月星辰）** | NEBUMTK 解锁工具（LK 修补），并公开其 AGPL 源码基线 | [nebumtk-nut-oss](https://github.com/XingChenRS/nebumtk-nut-oss) |
+| **NebuSec** | CVE-2026-43074 的原始 PoC | [CyberMeowfia](https://github.com/NebuSec/CyberMeowfia) |
+
+### 我们做了什么（与上面区分开）
+
+- 在 19.11 / 29.10 上**逐项复现**并记录失败路径（TimePod 错误 17、自研引擎 proto 错误、`op type 14` 解不开）；
+- 修正了教程里对 vivo 定制管理器不适用的部分（包名换成 `me.inkdye.vivoksu`）；
+- 把"临时 root → 永久 root"补全（`ksud boot-patch` + 写回 `init_boot`）；
+- 用 `lk` 守护解决"升级必丢写权限"的时序问题，并给出 200ms 轮询的实测记录；
+- 定位 `perfserv_freq` 的写入语义，做出可回滚的温控分带（含实测数据）；
+- 把上述全部整理成可复现的脚本与文档（MIT）。
+
+> 如果上面有归属遗漏或写错，请直接提 Issue —— 我们会改，而不是删。
