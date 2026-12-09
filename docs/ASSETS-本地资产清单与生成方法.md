@@ -142,20 +142,6 @@ cat /proc/powerhal_cpu_ctrl/perfserv_freq   # 期望 16 个数字
 
 ---
 
-## 6. 如果你想把镜像公开（可选，不进 git 历史）
-
-用 Release asset，而不是 commit：
-
-```powershell
-# 在 Windows 上打包（只挑"有复现价值"的小文件）
-.\scripts\make-release-assets.ps1 -Src .\assets -Out .\dist
-```
-
-产物：`dist/add-flash-assets-<版本>.zip` + `SHA256SUMS.txt` + `README.txt`（含版权声明）。
-上传到 GitHub Releases 时请保留 `README.txt` 里的免责声明。
-
----
-
 ## 7. 一句话总结
 
 **仓库给方法，本地存数据；数据不可复现的部分，脚本可复现其"校验值"。**

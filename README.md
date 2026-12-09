@@ -160,8 +160,6 @@ add-flash perf off        # 恢复原厂（2.1/2.5/2.45 GHz）
 **完整清单、已知参照哈希、升级后的维护步骤**：
 [`docs/ASSETS-本地资产清单与生成方法.md`](docs/ASSETS-本地资产清单与生成方法.md)。
 
-如果确实需要分发镜像（不进 git 历史）：
-`scripts/make-release-assets.ps1` 会打包成 Release 附件，并附带版权声明与 `SHA256SUMS.txt`。
 仓库里的 `kit/` 只保留**脚本与说明**；本地放入固件与工具后即可使用。
 
 ---
