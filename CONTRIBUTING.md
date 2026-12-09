@@ -100,3 +100,44 @@ fix: gate 在 init_boot 未就绪时不应返回 0
 
 贡献即表示你同意：本项目按 MIT 分发，作者不对任何设备损坏或数据丢失负责。
 涉及固件/厂商二进制的部分，版权归各自权利人。
+---
+
+## 9. 发布（维护者）
+
+```bash
+# 0) 环境：Node 26（仓库 pin volta.node=26.13.1）
+volta install node@26
+node -v            # v26.13.1
+
+# 1) 构建发布包（纯 Node，不依赖 npm CLI）
+node scripts/pack-tarball.mjs
+# → dist/add-add-flash-<version>.tgz
+
+# 2) 校验（内容 + 体积 + 无二进制）
+node scripts/pack-check.mjs
+
+# 3) 确认 scope 归属（报错说明你没这个组织的发布权）
+npm whoami
+npm org ls add
+
+# 4) 发布（前面的 ./ 不能省，否则 npm 会当成 GitHub 简写）
+npm publish ./dist/add-add-flash-0.4.0.tgz --access public
+
+# 5) 回读校验
+npm view @add/add-flash version
+npm view @add/add-flash dist.integrity
+```
+
+### 已知坑
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| `npm error 128 ... git ls-remote ssh://git@github.com/dist/...` | 路径少了 `./`，npm 把 `dist/xxx` 当 `owner/repo` | 加 `./` 或用绝对路径 |
+| `E404 Not Found - PUT .../@scope%2fpkg` | 对 scope 无发布权，或认证未完成，或 2FA 未带 OTP | `npm org ls <scope>` 验证；`--otp=<code>`；或改用 Granular Access Token |
+| `EOTP` | 账号 2FA 为 auth-and-writes | 发布时加 `--otp=123456` |
+| `E409` | 版本已存在 | 升版本号（改 `package.json` 后重打包） |
+
+### 私有凭据
+
+不要把 token 提交进仓库；用 `npm config set //registry.npmjs.org/:_authToken=...` 临时配置，
+发布完 `npm config delete` 清掉。
