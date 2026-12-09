@@ -7,16 +7,29 @@
 
 ---
 
-## 一、NEBUMTK · LK 修补功能记录（闭源工具，已归档）
+## 一、NEBUMTK · LK 修补功能记录（发行版二进制 + 开源基线）
 
-### 工具本体
+### 上游仓库（公开，AGPL-3.0）
+
+```
+仓库    https://github.com/XingChenRS/nebumtk-nut-oss
+许可    AGPL-3.0-only
+语言    Python / PySide6
+定位    MediaTek v6 bootloader unlock + 本地分区工具
+基线    两个孤儿分支：baseline/1.1（v1.1.0，实际发货版）、main（v2.0.0，重构版）
+```
+
+> ⚠️ **许可证边界**：本项目是 MIT。我们只用它做**行为分析与静态检查**，
+> **没有引用其任何代码**，也不会把它并入本仓库。AGPL 的代码不能进入 MIT 项目。
+
+### 工具本体（发行版二进制）
 
 ```
 路径   kit\06-nebumtk\NEBUMTK_UNLOCK_TOOLS.exe
 大小   30.1 MB（整目录 120.3 MB，含 PySide6/Qt、platform-tools、workspace 日志）
 sha256 959aa7b6bc34cce2d3ddc7e069de80fb5fdb95169b6a054cc29233ddaa0a1d39
-来源   教程资源包（构建 2026-08-08）；作者自称 XingC / 雾月星辰
-性质   闭源（PySide6 打包，vmp 保护；settings 可切"测试模式"）
+来源   教程资源包（构建 2026-08-08）；作者 XingC / 雾月星辰（GitHub: XingChenRS）
+性质   发行版二进制（PySide6 打包，vmp 保护；settings 可切"测试模式"）；源码见上方 AGPL 仓库
 ```
 
 ### 修补入口与参数

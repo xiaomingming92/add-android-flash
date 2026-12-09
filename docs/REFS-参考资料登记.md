@@ -32,6 +32,8 @@
 | 项目 | 链接 | 用途 | 局限 |
 |---|---|---|---|
 | **NebuSec / CyberMeowfia** | [GitHub](https://github.com/NebuSec/CyberMeowfia)｜[CVE-2026-43074 PoC 目录](https://github.com/NebuSec/CyberMeowfia/tree/main/security-research/Ndays) | 本机临时提权所用漏洞（CVE-2026-43074，Android LPE）的**原始 PoC 出处**；`preload.so` 即该漏洞的适配产物（酷安作者完成设备适配） | 上游 PoC 面向 Pixel；本机可用的 `.so` 是第三方适配版，仓库不重分发 |
+| **XingChenRS/nebumtk-nut-oss** | [GitHub](https://github.com/XingChenRS/nebumtk-nut-oss) | NEBUMTK 解锁工具的**开源基线**（`baseline/1.1` + `main`）；我们静态分析 LK 修补动作时对照过它的结构文档（`PROVENANCE.md`、`UPSTREAM-BASELINE.md`） | **AGPL-3.0-only**：本项目 MIT，**未引用其任何代码**，只做行为/结构分析 |
+| **SakiSU / ReSukiSU / SukiSU-Ultra** | [SakiSU](https://github.com/XingChenRS/SakiSU)｜[ReSukiSU](https://github.com/ReSukiSU/ReSukiSU)｜[SukiSU-Ultra](https://github.com/SukiSU-Ultra/SukiSU-Ultra) | 了解 KernelSU 分支生态（NUT 的"主机侧补丁边界"就是围绕它们设计的）；判断 vivo 定制管理器属于哪一支 | 均为第三方分支，本项目不依赖、不分发 |
 | **KernelSU** | [tiann/KernelSU](https://github.com/tiann/KernelSU) | `ksud boot-patch` / `ksud late-load` 的语义与参数；LKM 模式的工作方式 | 官方只支持 GKI；vivo 需要定制管理器（`me.inkdye.vivoksu`） |
 | **LineageOS update_engine** | [LineageOS/android_system_update_engine](https://github.com/LineageOS/android_system_update_engine) | `error_code.h`：`kSignedDeltaPayloadExpectedError = 17` 的定义 | 非 vivo 分支，错误码语义需与 AOSP 对照 |
 | **AOSP update_engine** | [platform/system/update_engine](https://android.googlesource.com/platform/system/update_engine/) | `delta_performer.cc` 的验签流程、payload v2 的签名位置 | 与 vivo 私有改动的差异不可知 |
@@ -84,8 +86,8 @@
 | 本地路径（相对 `~/ai/vivo/`） | 是什么 | 与研究的关系 |
 |---|---|---|
 | `vivo iQOO解锁/教程/vivo解锁root教程.docx` | 教程资源包里的解锁流程文档 | 解锁（非刷机）步骤的原始出处 |
-| `NEBUMTK-static-inspection-20261118/` | NEBUMTK 工具的 PyInstaller 解包（`nebumtk_unlock_tools/`、`cryptography/`、`PySide6/`、`workspace/`） | 静态分析 LK 修补动作（`patch:xingc-*`）的依据 |
-| `nebumtk-nut-oss/` | 另一个工作区：含 `docs/`（`PROVENANCE.md`、`LICENSING_AND_PROTECTION.md`、`OFFLINE_RELEASE_DESIGN.md`）、`native/preload_wrapper/`、`sakisu/` | 溯源与再分发边界的研究记录 |
+| `NEBUMTK-static-inspection-20261118/` | NEBUMTK **发行版二进制**的 PyInstaller 解包（`nebumtk_unlock_tools/`、`cryptography/`、`PySide6/`、`workspace/`） | 静态分析 LK 修补动作（`patch:xingc-*`）的依据；**源码在** [`XingChenRS/nebumtk-nut-oss`](https://github.com/XingChenRS/nebumtk-nut-oss)（AGPL-3.0），但该仓库 Releases 为空，手上这份 exe 来自教程资源包 |
+| `nebumtk-nut-oss/` | GitHub 公开库 `XingChenRS/nebumtk-nut-oss` 的本地克隆（`.git/config` 的 origin 可查） | 溯源与再分发边界的研究记录；AGPL，仅阅读不引用 |
 | `PD2509-partitions-20261207-160705/`、`PD2509-19.11-archive-20261208/`、`PD2509-misc-backup-*` | 本地分区备份（含 `manifest.json`） | 哈希基线的来源（不入库，见 `ASSETS` 文档） |
 | `PD2509-29.10-inspect-20261209/` | 29.10 包的解包/检查产物 | 升级前评估的证据 |
 | `inspect-systemhelper/`、`inspect-moonbow-v5.5.5/` | 两个 APK 的静态检查产物 | 安全与模块两篇文档的原始材料 |
