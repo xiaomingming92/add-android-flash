@@ -42,3 +42,6 @@ __pycache__/
 Thumbs.db
 .idea/
 .vscode/
+
+# 本地打包产物（npm publish 用）
+dist/
