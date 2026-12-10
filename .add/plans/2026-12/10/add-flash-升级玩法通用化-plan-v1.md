@@ -39,7 +39,7 @@
 |------|------|:---:|
 | 影响模块 | `cli`（入口/动词）· `app`（编排）· `policy`（判定）· `partitions`（I/O 原语）· `scripts/lk-watch.sh`（设备端守护）· 文档 · 测试 | 待拍板 |
 | 预估文件数 | 10 个文件（8 修改 / 2 新建：`tests/target.test.mjs`、`tests/doctor.test.mjs`） | 待拍板 |
-| 架构变更 | 无新层。在现有 `cli → app → strategy/policy/algorithms → device/partitions → util` 内：新增 `doctor` 动词、`judgeLk` 关系判定、`extract` 取件原语；**不改写原语通道** | 待拍板 |
+| 架构变更 | 无新层。在现有 `cli → app → strategy/policy/algorithms → device/partitions → util` 内：新增 `doctor` 动词、`judgeLk` 关系判定、`extract` 取件原语、`SessionPin` 会话钉（设备端 `session.json`）；**不改写原语通道** | 待拍板 |
 | 新增依赖 | 无（仍为零运行时依赖；`add-coder` 是 devDependency，不进 `dependencies`） | 待拍板 |
 | 风险等级 | 🟡 中（P2 把 INV-1 从"已知哈希"放宽为"等于源槽 LK"，是判据变更，不是写路径变更） | 待拍板 |
 | 预计轮次 | 3 轮（P1 → P2 → P3/P4） | 待拍板 |
@@ -111,6 +111,8 @@
   src/cli.mjs            parse --target/--lk-source → app.cmdOtaPrepare(ctx, target)
     └─ src/app.mjs       resolveTarget(active, "other")        [纯判据]
          ├─ target == active → 退出 2（INV-6）
+         ├─ 写会话钉 /data/adb/add-flash/session.json
+         │    {sourceSlot, targetSlot, sourceLkDigest, startedAt}
          └─ 否则进入取件
 ② 自取件（P2）
   src/partitions.mjs     extract(source, "/data/local/tmp/lk_source.img")
@@ -130,9 +132,11 @@
   vivo 本地升级 → 目标槽被写官方 lk/init_boot
          └─ 守护在安装窗口内把 lk_<target> 改回源 LK
 ⑥ 闸门（P1）
-  src/app.mjs            cmdGate(ctx, target, expectInitBoot)
-         ├─ lk_<target> ≠ 源摘要 → NO-GO（3）
-         ├─ init_boot_<target> 未就绪 → NO-GO（3）
+  src/app.mjs            cmdGate(ctx, pinPath, expectInitBoot)
+         ├─ 钉缺失 / 当前活动槽 ≠ pin.sourceSlot → NO-GO（3）  ← 窗口已关，别看了
+         ├─ 当前 lk_<source> ≠ pin.sourceLkDigest → NO-GO（3）  ← 源根被换过
+         ├─ lk_<pin.targetSlot> ≠ 源摘要 → NO-GO（3）
+         ├─ init_boot_<pin.targetSlot> 未就绪 → NO-GO（3）
          └─ misc 快照缺失 → NO-GO（3）
 ⑦ 重启 → 新系统；root 由 ota-finish / 预置 init_boot 负责（不在本 Plan 范围）
 ```
@@ -141,7 +145,7 @@
 
 ```
 src/cli.mjs         动词/参数/退出码（加法：doctor、--target、--kind、--lk-source）
-  └─ src/app.mjs    编排：plan*（纯）与 cmd*（执行）分离；gate/ota-prepare 复用 prepareTarget
+  └─ src/app.mjs    编排：plan*（纯）与 cmd*（执行）分离；prepare 选槽，gate 只读会话钉
        ├─ src/strategy.mjs   选路（major → UnsupportedPlan → 4）
        ├─ src/policy.mjs     判据（已知哈希 + 关系判定，双轨）
        ├─ src/algorithms.mjs 投影（sameAsSource / 表格 / 退出码）
@@ -157,10 +161,11 @@ script: scripts/lk-watch.sh  设备端守护（参数化 slot，无参 = a）
 |---|---|---|
 | `LkSource` | 新增（值对象） | `{kind:"active"\|"file", slot?, path?, digest}`；纯数据，不含 I/O |
 | `UpgradeSession` | 新增（会话） | `{phase, sourceSlot, targetSlot, kind, lkSource}`；短生命周期，不落盘 |
+| `SessionPin` | 新增（设备端落盘） | `/data/adb/add-flash/session.json`：`{sourceSlot, targetSlot, sourceLkDigest, startedAt}`；`gate` 只认钉子，不重新推 `other` |
 | `Policy` | 方法扩展 | `judgeLk(part, digest, ctx)`；`ctx` 显式传入，策略不缓存证据 |
 | 已知哈希库 | 语义降级 | 从"前置条件"变为"额外标签"；空库不再阻塞核心判定 |
 
-不变量调整（详细条款见 Spec §1）：INV-1 由"每槽 LK = 已知补丁哈希"放宽为"重启前每槽 LK = 源槽 LK"；新增 INV-7（取件读回一致）、INV-8（守护只写 target）、INV-9（闸门只判 target）。
+不变量调整（详细条款见 Spec §1）：INV-1 由"每槽 LK = 已知补丁哈希"放宽为"重启前每槽 LK = 源槽 LK"；新增 INV-7（取件读回一致）、INV-8（守护只写 target）、INV-9（闸门只判 target）、INV-10（闸门必须与 prepare 的会话钉同源，活动槽变了即窗口关闭）。
 
 ### 3.4 Plan→Spec 实施映射
 
@@ -168,7 +173,7 @@ script: scripts/lk-watch.sh  设备端守护（参数化 slot，无参 = a）
 
 | Plan 设计决策 | Spec 实施 | 文件 | 关键变更 |
 |------|------|------|------|
-| 目标槽参数化，任何动词不写死 `a` | Spec §1 目标槽解析与 CLI 契约 | `src/cli.mjs`、`src/app.mjs` | `gate/ota-prepare` 接 `--target`（默认 `other`）；`prepareTarget` 复用 |
+| 目标槽参数化，任何动词不写死 `a`；槽位由设备事实推导、会话钉固化 | Spec §1 目标槽解析、会话钉与 CLI 契约 | `src/cli.mjs`、`src/app.mjs` | `ota-prepare` 接 `--target`（默认 `other`）；`resolveTarget` 纯函数；prepare 写钉、`gate` 只读钉（不再接 target） |
 | 搬根改为"从源槽自取" | Spec §2 取件原语与幂等 | `src/partitions.mjs`、`src/app.mjs` | `extract(slot,dest)`；已存在且摘要一致则 SKIP |
 | 判据从常量改为关系 | Spec §3 LK 关系判定 | `src/policy.mjs` | `judgeLk` 三分支：ALLOW / WARN / STOP；已知哈希仅作标签 |
 | 守护支持任意槽 | Spec §4 守护参数化 | `scripts/lk-watch.sh` | `T="${1:-a}"`；HEAD/日志/写入按 `lk_$T`；在跑则跳过 |
@@ -184,8 +189,8 @@ script: scripts/lk-watch.sh  设备端守护（参数化 slot，无参 = a）
 ```
 轮次 1: 槽位参数化（P1，风险最低，先让"下一次"不看错槽）
   ├── Task 1.1: lk-watch.sh 接受 <slot>，无参回退 a（scripts/lk-watch.sh）
-  ├── Task 1.2: gate / ota-prepare 接 --target，复用 prepareTarget（src/cli.mjs、src/app.mjs）
-  └── Task 1.3: resolveTarget 纯函数用例 + gate 投影假 facts（tests/target.test.mjs）
+  ├── Task 1.2: ota-prepare 接 --target 并写会话钉；gate 改为只读钉（src/cli.mjs、src/app.mjs）
+  └── Task 1.3: resolveTarget 纯函数 + 钉过期/活动槽变化用例 + gate 投影假 facts（tests/target.test.mjs）
 
 轮次 2: 自取件（P2，判据从常量改为关系）
   ├── Task 2.1: extract 取件原语 + 读回校验（src/partitions.mjs）
@@ -211,8 +216,9 @@ script: scripts/lk-watch.sh  设备端守护（参数化 slot，无参 = a）
 
 - [ ] `npm test` 16/16（现有 10 条全绿 + 新增 6 条），`pack:check` OK
 - [ ] 仓库 CI 两条扫描保持绿：无二进制、无敏感信息（序列号 / 本机绝对路径）
-- [ ] 真机只读验证：29.10 上 `doctor`、`status`、`gate --target b` 输出正确
-- [ ] 真机写入验证：下一次小版本升级按 `ota-prepare --target other` → 装包 → `gate --target` 全绿（留日志与哈希）
+- [ ] 真机只读验证：29.10 上 `doctor`、`status`、`gate`（读会话钉）输出正确
+- [ ] 窗口判定：prepare 后重启过 / 活动槽已变 / 钉缺失 时 `gate` 一律 NO-GO，不误放行
+- [ ] 真机写入验证：下一次小版本升级按 `ota-prepare --target other` → 装包 → `gate`（读钉）全绿（留日志与哈希）
 - [ ] `upgrade --kind major` 在无设备时输出"缺 vendor_boot 方案"并退出 4
 - [ ] 文档三处一致：README 命令表、`--help`、退出码表；HANDBOOK 已标历史
 - [ ] 版本 `0.5.0`，tarball 重建并记录 sha256 / integrity
