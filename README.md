@@ -97,6 +97,7 @@ ADDFLASH_KIT=/path/to/kit add-flash status
 | `ota-finish` | 升级后：取 `init_boot` → `ksud boot-patch` → 写回 → 复核 | 是 |
 | `perf` | 性能上限与温控适配：`perf on` / `perf off` / `perf status` | 是 |
 | `assets` | 列出设备侧冗余副本（自救时该 dd 哪个） | 是 |
+| `ota-ban` | 阻断系统更新检查（按 UID 封出站 + 30s 自愈） | 是 |
 
 选项：`--image`、`--target`、`--lk-source active|file`、`--kind minor|minor+lk|major`、`--expect-init-boot`、`--yes`、`--dry-run`、`--force`。
 
@@ -172,6 +173,7 @@ add-flash perf off        # 恢复原厂（2.1/2.5/2.45 GHz）
 | [`docs/TOOLS-工具与开源项目清单.md`](docs/TOOLS-工具与开源项目清单.md) | 本地工具清单（路径 / 哈希 / 性质） |
 | [`docs/REFS-参考资料登记.md`](docs/REFS-参考资料登记.md) | 酷安 / GitHub / 镜像站 / 文章的登记与局限说明 |
 | [`docs/ASSETS-本地资产清单与生成方法.md`](docs/ASSETS-本地资产清单与生成方法.md) | 不入库的资产：清单、生成脚本、维护方法 |
+| [`docs/OPS-阻止系统更新检查.md`](docs/OPS-阻止系统更新检查.md) | 按 UID 阻断更新检查：原理、验证、限制 |
 | [`docs/README-NEBUMTK-解锁记录与最佳实践.md`](docs/README-NEBUMTK-解锁记录与最佳实践.md) | 解锁过程记录 |
 | [`docs/ECOSYSTEM.md`](docs/ECOSYSTEM.md) | 同一 `add-` 范式下的其它项目 |
 | [`docs/firmware-sha256.txt`](docs/firmware-sha256.txt) | 固件哈希清单（不含固件本体） |

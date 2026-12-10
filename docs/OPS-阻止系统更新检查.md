@@ -1,0 +1,58 @@
+# 运维：阻断系统更新检查
+
+目标：**让"检测更新"的请求不可达**，从而让系统不再弹升级提示。
+
+## 1. 为什么按 UID 封，而不是按域名
+
+- 更新检查由 `com.bbk.updater`（UID `10151`）与 `com.vivo.cota`（UID `10097`）发起；
+  具体域名可能随版本变化，**猜域名不可靠**。
+- 实测：`iptables -m string` 匹配 SNI/Host（`sysup`）在本机 OUTPUT 上**计数器恒为 0**（不生效），
+  所以没有保留这类"看着像拦住了"的假规则。
+- 按 UID 封出站，覆盖该应用的全部 IPv4/IPv6 请求，与域名无关。
+
+## 2. 用法
+
+```bash
+add-flash ota-ban status     # 看规则条数与计数器
+add-flash ota-ban on         # 阻断（并启动 30s 自愈守护）
+add-flash ota-ban off        # 解除
+add-flash ota-ban install    # 装到 service.d，重启后自动生效
+```
+
+设备端等价命令：
+
+```bash
+adb push scripts/vivo-ota-ban.sh /data/local/tmp/
+adb shell 'su -c sh /data/local/tmp/vivo-ota-ban.sh on|off|status|--install|--reset'
+```
+
+## 3. 机制
+
+| 项 | 实现 |
+|---|---|
+| 拦截 | `iptables/ip6tables -I OUTPUT 1 -m owner --uid-owner 10151/10097 -j REJECT` |
+| 幂等 | 每轮**先删干净再插入**（本机 `-C` 判定不可靠，规则已删仍返回 0） |
+| 并发 | `mkdir /data/adb/vivo-ota-ban.lock` 互斥（keeper 与手动 `on` 会互相删插） |
+| 自愈 | keeper 每 30s 重放；系统网络栈清理规则后最多 30s 恢复 |
+| 持久 | `--install` 写 `service.d/99-vivo-ota-ban.sh` + `98-vivo-ota-ban-boot.sh`（开机执行 on） |
+| 解除 | `off` 落 `/data/adb/vivo-ota-ban.off` 标记、杀 keeper、删规则 |
+
+## 4. 验证
+
+```bash
+add-flash ota-ban status
+# 期望：规则数=4（v4/v6 × 2 个 UID），并列出两条 uid-owner 规则
+```
+
+**端到端验证（需要你点一下）**：
+
+1. 打开 `设置 → 系统管理与升级 → 系统升级`；
+2. 期望结果：提示"网络异常 / 检测失败"，不再列出新版本；
+3. 同时 `add-flash ota-ban status` 里的计数器应增加（说明请求被 REJECT）。
+
+## 5. 已知限制
+
+- **重启后失效**，除非执行过 `add-flash ota-ban install`；
+- 如果 vivo 把更新检查迁到别的包，UID 列表要跟着改（`scripts/vivo-ota-ban.sh` 顶部的 `UIDS`）；
+- 只拦"检查/下载"，不改系统版本号，也不影响手动安装本地包；
+- 属于"网络层阻断"，不是系统级禁用：重装/恢复出厂会失效。

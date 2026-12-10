@@ -601,6 +601,37 @@ export function cmdAssets(ctx) {
   return 0;
 }
 
+/**
+ * 阻断 vivo 系统更新检查（按 UID 封出站，带 30s 自愈）。
+ * on/off 后可用 status 复核规则条数。
+ */
+export function cmdOtaBan(ctx, action) {
+  const a = String(action || "status").toLowerCase();
+  if (!["on", "off", "status", "install"].includes(a)) {
+    log("[x] ota-ban 只能是 on | off | status | install");
+    return 2;
+  }
+  if (a !== "status" && !ctx.dev.hasRoot()) {
+    log("[x] ota-ban on/off 需要 root");
+    return 2;
+  }
+  if (a !== "status") {
+    const script = path.join(ROOT, "scripts", "vivo-ota-ban.sh");
+    if (!push(ctx, script, "/data/local/tmp/vivo-ota-ban.sh")) {
+      log("[x] 推送 vivo-ota-ban.sh 失败");
+      return 1;
+    }
+    ctx.dev.su("chmod 755 /data/local/tmp/vivo-ota-ban.sh");
+  }
+  const flag = a === "install" ? "--install" : a;
+  const out = ctx.dev.su(`sh /data/local/tmp/vivo-ota-ban.sh ${flag}`);
+  for (const line of out.split(/\r?\n/)) if (line.trim()) log("    " + line);
+  log("");
+  if (a === "on") log("[OK] 更新检查已阻断（守护每 30s 重放；重启后需重跑或 install）");
+  if (a === "off") log("[OK] 已解除阻断");
+  return 0;
+}
+
 // --------------------------------------------------------------------------
 // perf：性能上限 / 温控适配（on | off | status）
 // --------------------------------------------------------------------------

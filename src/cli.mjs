@@ -13,7 +13,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_INIT_BOOT = path.join(KIT, "08-root-flash", "init_boot_ksu_vivo.img");
 const STOCK_INIT_BOOT = path.join(KIT, "01-stock", "init_boot_stock_6675f5c7.img");
 
-export const VERBS = ["status", "verify", "gate", "flash", "upgrade", "lk", "restore", "ota-prepare", "ota-finish", "perf", "doctor", "assets"];
+export const VERBS = ["status", "verify", "gate", "flash", "upgrade", "lk", "restore", "ota-prepare", "ota-finish", "perf", "doctor", "assets", "ota-ban"];
 
 const HELP = `add-flash —— PD2509 升级保 root
 
@@ -33,6 +33,7 @@ const HELP = `add-flash —— PD2509 升级保 root
   perf     性能上限 + 温控适配：perf status | perf on | perf off
   doctor   只读自检：环境 / kit / 设备 / 动词×依赖
   assets   列出设备侧冗余副本与索引（自救时看这个）
+  ota-ban  阻断系统更新检查：ota-ban on | off | status | install
 
 选项:
   --image <file>    镜像（flash 默认 kit 的 KSU 版；upgrade 建议传目标版本）
@@ -159,6 +160,7 @@ export async function main(argv0 = process.argv.slice(2)) {
 
   const ctx = app.preflight(dev, Boolean(flags.yes), Boolean(flags["dry-run"]));
   if (verb === "assets") return app.cmdAssets(ctx);
+  if (verb === "ota-ban") return app.cmdOtaBan(ctx, String(flags.action ?? rest[1] ?? "status"));
   if (verb === "status") return app.cmdStatus(ctx);
   if (verb === "verify") return app.cmdVerify(ctx);
   if (verb === "gate") return app.cmdGate(ctx, flags["expect-init-boot"]);
