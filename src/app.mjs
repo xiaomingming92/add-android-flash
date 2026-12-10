@@ -89,6 +89,32 @@ export function readExpectedNode() {
   }
 }
 
+/**
+ * 只读探测：四条开机脚本是否"真的生效"。
+ * 判据是"效果在不在"，不是"文件在不在"。
+ */
+export function bootScriptsStatus(dev) {
+  if (!dev || !dev.hasRoot()) return null;
+  const out = [];
+  const exists = (p) => dev.su(`[ -f ${p} ] && echo yes`).includes("yes");
+  const running = (pat) => {
+    const n = dev.su(`ps -A -o ARGS | grep -c "${pat}"`).trim();
+    return n !== "" && n !== "0";
+  };
+  const count = (cmd) => Number(dev.su(cmd).trim()) || 0;
+
+  out.push({ name: "notice-suppress", ok: exists("/data/adb/service.d/90-vivo-notice-suppress.sh"), detail: "文件在" });
+
+  const dmRules = count("iptables -w -S OUTPUT | grep -c REJECT");
+  out.push({ name: "dm-guard", ok: running("[9]1-vivo-dm-guard.sh") || dmRules > 0, detail: `REJECT ${dmRules} 条` });
+
+  const otaRules = count("iptables -w -S OUTPUT | grep -c uid-owner") + count("ip6tables -w -S OUTPUT | grep -c uid-owner");
+  out.push({ name: "ota-ban", ok: otaRules >= 4, detail: `uid-owner ${otaRules} 条` });
+
+  out.push({ name: "power-unlock", ok: running("[9]9-power-unlock.sh"), detail: "keeper" });
+  return out;
+}
+
 /** 只读自检：环境 / kit / 已知哈希库 / 设备 / 动词×依赖。不写设备、不需要 root。 */
 export function cmdDoctor(env = {}) {
   const adb = env.adb || "adb";
@@ -114,6 +140,16 @@ export function cmdDoctor(env = {}) {
     ["设备", dev ? `${dev.mode}（serial 已隐藏）` : "未连接"],
   ];
   if (dev && dev.hasRoot()) {
+    try {
+      const bs = bootScriptsStatus(dev);
+      if (bs) {
+        const ok = bs.filter((b) => b.ok).length;
+        const bad = bs.filter((b) => !b.ok).map((b) => b.name);
+        rows.push(["开机脚本", `${ok}/${bs.length} 生效${bad.length ? `（未生效：${bad.join(", ")}）` : ""}`]);
+      }
+    } catch {
+      rows.push(["开机脚本", "读取失败（不影响其它检查）"]);
+    }
     try {
       const idx = new PartitionIO(dev).readIndex();
       const n = Array.isArray(idx?.files) ? idx.files.length : 0;
