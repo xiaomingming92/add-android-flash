@@ -50,7 +50,19 @@ add-flash ota-ban status
 2. 「系统管理与升级」入口：**红点消失**；
 3. 结论：更新检查的出站请求确实被 REJECT（不是"界面没刷新"）。
 
-可选强化证据：`add-flash ota-ban status` 里的 `-c <包数> <字节数>` 计数应随每次检查递增。
+**强化证据（2026-12-10 重启后实测）**：
+
+```
+规则数=4
+  -A OUTPUT -m owner --uid-owner 10097 -c 31 1860 -j REJECT
+  -A OUTPUT -m owner --uid-owner 10151 -c  7  420 -j REJECT
+```
+
+`-c 31 1860` / `-c 7 420` 是**系统更新检查真的发出去、又被 REJECT 掉的包数与字节数**。
+这比"界面不提示"更硬：说明拦截发生在网络栈，而不是界面没刷新。
+
+**重启后自动生效**也已验证：`ota-ban install` → 重启 → `status` 仍是 4 条，
+`process_passive_update_available=0`、`bbk_update_notice=0` 都被开机脚本重放。
 
 ## 5. 已知限制
 

@@ -18,7 +18,7 @@
 set -u
 UIDS="10151 10097"
 LOG=/data/adb/vivo-ota-ban.log
-SVC=/data/adb/service.d/99-vivo-ota-ban.sh
+SVC=/data/adb/vivo-ota-ban.sh
 BOOT=/data/adb/service.d/98-vivo-ota-ban-boot.sh
 OFFFLAG=/data/adb/vivo-ota-ban.off
 KEEP_PID=/data/adb/vivo-ota-ban.pid
