@@ -277,9 +277,19 @@ export function parsePin(text) {
   }
 }
 
-/** 纯判据：钉 + 现状 → 窗口是否还开着。 */
-export function pinWindow(pin, active, sourceDigest) {
+/** 会话钉有效期：超过就要求重跑 prepare，避免陈旧钉误判窗口仍开。 */
+export const PIN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/** 纯判据：钉 + 现状 → 窗口是否还开着（含时效）。 */
+export function pinWindow(pin, active, sourceDigest, now = Date.now()) {
   if (!pin) return { ok: false, reason: "没有会话钉（先跑 add-flash ota-prepare）" };
+  const started = Date.parse(pin.startedAt ?? "");
+  if (!Number.isFinite(started)) {
+    return { ok: false, reason: "会话钉缺少有效 startedAt（旧版本生成），请重跑 ota-prepare" };
+  }
+  if (now - started > PIN_MAX_AGE_MS) {
+    return { ok: false, reason: "会话钉已过期（超过 24h），请重跑 ota-prepare" };
+  }
   if (active !== pin.sourceSlot) {
     return { ok: false, reason: `活动槽已从 _${pin.sourceSlot} 变成 _${active}，窗口已关闭` };
   }

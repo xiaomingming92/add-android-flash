@@ -38,9 +38,23 @@ test("parsePin：合法 / 缺失 / 损坏", () => {
 });
 
 test("pinWindow：窗口开启；重启 / 源根变化 / 无钉 → 关闭", () => {
-  const pin = { sourceSlot: "a", targetSlot: "b", sourceLkDigest: DIGEST, startedAt: "x" };
-  assert.equal(pinWindow(pin, "a", DIGEST).ok, true);
-  assert.equal(pinWindow(pin, "b", DIGEST).ok, false);
-  assert.equal(pinWindow(pin, "a", OTHER).ok, false);
-  assert.equal(pinWindow(null, "a", DIGEST).ok, false);
+  const now = Date.parse("2026-12-10T12:00:00Z");
+  const pin = { sourceSlot: "a", targetSlot: "b", sourceLkDigest: DIGEST, startedAt: "2026-12-10T11:00:00Z" };
+  assert.equal(pinWindow(pin, "a", DIGEST, now).ok, true);
+  assert.equal(pinWindow(pin, "b", DIGEST, now).ok, false);
+  assert.equal(pinWindow(pin, "a", OTHER, now).ok, false);
+  assert.equal(pinWindow(null, "a", DIGEST, now).ok, false);
+});
+
+test("pinWindow：钉过期 / 缺 startedAt → 关闭并要求重跑 prepare", () => {
+  const now = Date.parse("2026-12-12T12:00:00Z");
+  const stale = { sourceSlot: "a", targetSlot: "b", sourceLkDigest: DIGEST, startedAt: "2026-12-10T11:00:00Z" };
+  const staleV = pinWindow(stale, "a", DIGEST, now);
+  assert.equal(staleV.ok, false);
+  assert.match(staleV.reason, /过期/);
+
+  const noTime = { sourceSlot: "a", targetSlot: "b", sourceLkDigest: DIGEST, startedAt: "x" };
+  const noTimeV = pinWindow(noTime, "a", DIGEST, now);
+  assert.equal(noTimeV.ok, false);
+  assert.match(noTimeV.reason, /startedAt/);
 });
