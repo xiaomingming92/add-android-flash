@@ -53,7 +53,7 @@ node bin/add-flash.mjs gate
 - 只用 Node 内置模块（`fs` / `path` / `child_process` / `zlib` / `crypto`）；
 - 动词实现放在 `src/app.mjs`，参数解析在 `src/cli.mjs`，判定规则在 `src/policy.mjs`；
 - 写设备前必须经过 `policy` 判定；危险操作要 `--yes` 或交互确认；
-- 错误码沿用：`0` 成功 / `1` 失败 / `2` 用法或前置不满足 / `3` 判定为危险。
+- 错误码沿用：`0` 成功 / `1` 失败 / `2` 用法或前置不满足 / `3` 判定为危险 / `4` 未实现（跨大版本）。
 
 文档风格：
 

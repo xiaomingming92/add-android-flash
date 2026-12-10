@@ -42,6 +42,12 @@ for (const rel of shipped) {
   if (size > MAX) problems.push(`文件过大（>${MAX / 1024} KB）: ${rel} ${(size / 1024).toFixed(0)} KB`);
 }
 
+// 发布包不得包含二进制（与仓库 CI 的二进制扫描对齐）
+const BIN_EXT = /\.(img|apk|ko|so|zip|exe|dll|pyd)$/i;
+for (const rel of shipped) {
+  if (BIN_EXT.test(rel)) problems.push(`发布包不得包含二进制: ${rel}`);
+}
+
 console.log(`package : ${pkg.name}@${pkg.version}`);
 console.log(`bin     : ${Object.keys(pkg.bin ?? {}).join(", ")}`);
 console.log(`files   : ${shipped.length} 个文件，${(total / 1024).toFixed(1)} KB`);

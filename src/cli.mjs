@@ -6,13 +6,14 @@ import { fileURLToPath } from "node:url";
 import * as app from "./app.mjs";
 import { KIT } from "./app.mjs";
 import { Device } from "./device.mjs";
+import { planVendorBoot } from "./strategy.mjs";
 import { log } from "./util.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_INIT_BOOT = path.join(KIT, "08-root-flash", "init_boot_ksu_vivo.img");
 const STOCK_INIT_BOOT = path.join(KIT, "01-stock", "init_boot_stock_6675f5c7.img");
 
-export const VERBS = ["status", "verify", "gate", "flash", "upgrade", "lk", "restore", "ota-prepare", "ota-finish", "perf"];
+export const VERBS = ["status", "verify", "gate", "flash", "upgrade", "lk", "restore", "ota-prepare", "ota-finish", "perf", "doctor"];
 
 const HELP = `add-flash —— PD2509 升级保 root
 
@@ -30,14 +31,19 @@ const HELP = `add-flash —— PD2509 升级保 root
   ota-prepare 升级前：解析目标槽 + 写会话钉 + 备份 misc + 起 LK 守护
   ota-finish  升级后：取 init_boot → ksud boot-patch → 写回 → 闸门
   perf     性能上限 + 温控适配：perf status | perf on | perf off
+  doctor   只读自检：环境 / kit / 设备 / 动词×依赖
 
 选项:
   --image <file>    镜像（flash 默认 kit 的 KSU 版；upgrade 建议传目标版本）
   --target <other|a|b>  ota-prepare / upgrade / lk 的目标槽（默认 other）
+  --lk-source <active|file>  LK 来源（ota-prepare 默认 active；lk 默认 file）
+  --kind <minor|minor+lk|major>  upgrade 的升级类型（major 直接退出 4）
   --expect-init-boot <file>  gate 用：init_boot_a 必须精确等于这个文件
   --yes             跳过确认
   --dry-run         只检查，不写设备
   --force           越过 WARN 级判定
+
+退出码: 0 成功 / 1 失败 / 2 用法或前置不满足 / 3 危险（拒绝执行） / 4 未实现
 `;
 
 function findTool(name) {
@@ -120,8 +126,28 @@ export async function main(argv0 = process.argv.slice(2)) {
     return 2;
   }
 
+  // 跨大版本不给设备动作：在设备发现之前就明确拒绝（退出 4）
+  const kind = String(flags.kind ?? "minor");
+  if (verb === "upgrade") {
+    if (!["minor", "minor+lk", "major"].includes(kind)) {
+      log(`[x] --kind 只能是 minor/minor+lk/major（收到 ${kind}）`);
+      return 2;
+    }
+    if (kind === "major") {
+      try {
+        planVendorBoot();
+      } catch (e) {
+        log(`[x] ${e.message}`);
+        return 4;
+      }
+    }
+  }
+
   const adb = findTool("adb");
   const fb = findTool("fastboot");
+  if (verb === "doctor") {
+    return app.cmdDoctor({ adb, fastboot: fb, nodeVersion: process.versions.node });
+  }
   const dev = Device.discover(adb, fb);
   if (!dev) {
     log("[x] 没有找到设备（adb / fastboot 都没有）");

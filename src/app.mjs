@@ -1,4 +1,4 @@
-﻿// 控制函数：编排 preflight → judge → plan → execute → recheck。不含业务规则。
+// 控制函数：编排 preflight → judge → plan → execute → recheck。不含业务规则。
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -79,6 +79,51 @@ const digestOf = (snap, part) => {
 };
 
 // --------------------------------------------------------------------------
+/** 只读自检：环境 / kit / 已知哈希库 / 设备 / 动词×依赖。不写设备、不需要 root。 */
+export function cmdDoctor(env = {}) {
+  const adb = env.adb || "adb";
+  const fb = env.fastboot || "fastboot";
+  const node = env.nodeVersion || process.versions.node;
+  const major = Number(String(node).split(".")[0]);
+  const known = knownDigests();
+  const knownCount = Object.keys(known).length;
+
+  const adbProbe = run(adb, ["version"], { timeout: 8000 }).status === 0;
+
+  let dev = null;
+  try { dev = Device.discover(adb, fb); } catch { /* 探测失败不中断自检 */ }
+
+  const rows = [
+    ["node", `${node}${major >= 26 ? "" : "（要求 ≥26）"}`],
+    ["adb", `${adb}${adbProbe ? "" : "（不可用）"}`],
+    ["fastboot", fb],
+    ["kit", KIT_FOUND ? KIT : `缺失（找 ${KIT}；可用 ADDFLASH_KIT 指定）`],
+    ["已知哈希库", knownCount ? `${knownCount} 条` : "空（判定降级为关系判定）"],
+    ["设备", dev ? `${dev.mode}（serial 已隐藏）` : "未连接"],
+  ];
+  if (dev && dev.mode === "adb") {
+    rows.push(["活动槽", `_${dev.activeSlot()}`]);
+    rows.push(["flash.locked", dev.prop("ro.boot.flash.locked")]);
+  }
+
+  log(table(rows, ["项目", "值"]));
+  log("");
+  log(table([
+    ["doctor", "无", "可用"],
+    ["status", "设备", dev ? "可用" : "缺设备"],
+    ["verify", "设备 + root", dev ? "需要 root" : "缺设备"],
+    ["ota-prepare", "设备 + root", dev ? "需要 root" : "缺设备"],
+    ["gate", "设备 + root + 会话钉", dev ? "需要 root" : "缺设备"],
+    ["upgrade", "设备 + root + --image", dev ? "需要 root" : "缺设备"],
+    ["lk", "设备 + root（+ --image）", dev ? "需要 root" : "缺设备"],
+    ["flash / restore", "设备 + --image", dev ? "需要镜像" : "缺设备"],
+    ["ota-finish", "设备 + root", dev ? "需要 root" : "缺设备"],
+    ["perf", "设备 + root", dev ? "需要 root" : "缺设备"],
+  ], ["动词", "依赖", "状态"]));
+
+  return major >= 26 && adbProbe ? 0 : 2;
+}
+
 export function cmdStatus(ctx) {
   const writer = new PartitionIO(ctx.dev);
   const snap = ctx.dev.snapshot(writer);
@@ -464,7 +509,8 @@ export function cmdOtaFinish(ctx, target) {
     return 1;
   }
   log("");
-  return cmdGate(ctx, null);
+  // 重启后窗口已关：这里用 verify 复核，不再走 gate（gate 只判重启前）
+  return cmdVerify(ctx);
 }
 
 // --------------------------------------------------------------------------

@@ -86,19 +86,20 @@ ADDFLASH_KIT=/path/to/kit add-flash status
 | 动词 | 作用 | 需要 root |
 |---|---|---|
 | `status` | 设备/构建/槽 + 两槽哈希与判定（只读） | 否 |
+| `doctor` | 只读自检：环境 / kit / 设备 / 动词×依赖 | 否 |
 | `verify` | 判定能否安全重启 | 是 |
-| `gate` | 重启前三项闸门：`lk` 补丁版 / `init_boot` 就绪 / `misc` 备份 | 是 |
+| `gate` | 重启前闸门：读会话钉判窗口 + `lk`/`init_boot`/`misc` | 是 |
 | `flash` | 刷活动槽 `init_boot`（走 fastbootd）→ 重启 → 验证 root | 是 |
 | `restore` | 活动槽写回原厂 `init_boot`（撤销 root） | 是 |
 | `upgrade` | 把 root 写进**对槽**（OTA 目标槽），不重启 | 是 |
-| `lk` | 把 `lk` 写进指定槽（搬根，高危） | 是 |
-| `ota-prepare` | 升级前：备份 `misc` + 校验两槽 LK + 起 LK 守护 | 是 |
-| `ota-finish` | 升级后：取 `init_boot` → `ksud boot-patch` → 写回 → 闸门 | 是 |
+| `lk` | 把 `lk` 写进指定槽（搬根，高危；`--lk-source active` 时设备内直搬） | 是 |
+| `ota-prepare` | 升级前：解析目标槽 + 写会话钉 + 备份 `misc` + 起 LK 守护 | 是 |
+| `ota-finish` | 升级后：取 `init_boot` → `ksud boot-patch` → 写回 → 复核 | 是 |
 | `perf` | 性能上限与温控适配：`perf on` / `perf off` / `perf status` | 是 |
 
-选项：`--image`、`--target other|a|b`、`--expect-init-boot`、`--yes`、`--dry-run`、`--force`。
+选项：`--image`、`--target`、`--lk-source active|file`、`--kind minor|minor+lk|major`、`--expect-init-boot`、`--yes`、`--dry-run`、`--force`。
 
-退出码：`0` 成功 / `1` 失败 / `2` 用法或前置条件不满足 / `3` 判定为危险（拒绝执行）。
+退出码：`0` 成功 / `1` 失败 / `2` 用法或前置条件不满足 / `3` 判定为危险（拒绝执行） / `4` 未实现（跨大版本需修补 `vendor_boot`）。
 
 ---
 
@@ -107,11 +108,11 @@ ADDFLASH_KIT=/path/to/kit add-flash status
 ### 4.1 升级保 root
 
 ```bash
-add-flash ota-prepare                 # 备份 misc、校验 LK、起 200ms 守护
-#  → 设置 → 系统升级 → 本地升级 → 选全量包
-add-flash ota-finish --target a       # 重启后执行：取件 → 打补丁 → 写回
-add-flash gate --expect-init-boot <修补产物>
+add-flash ota-prepare --target other  # 解析目标槽、写会话钉、备份 misc、起 200ms 守护
+#  → 设置 → 系统升级 → 本地升级 → 选全量包（装完先别重启）
+add-flash gate                        # 重启前：读会话钉，判窗口 + lk/init_boot/misc
 # → 全绿后再手动重启
+add-flash ota-finish --target a       # 重启后（无 root 先临时提权）：取件 → 打补丁 → 写回 → 复核
 ```
 
 ⚠️ 虚拟 A/B 的硬约束：**OTA 合并后旧槽的逻辑分区会被删除**，升级事实上是不可逆的。

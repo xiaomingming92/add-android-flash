@@ -68,25 +68,25 @@
 
 ## 第3轮：边界、契约与文档
 
-- [ ] Task 3.1: `doctor` 动词 — 验证: `node bin/add-flash.mjs doctor` 输出动词×依赖表
-  - [ ] 只读、不需 root、不写设备
-  - [ ] 缺 kit 时列出仍可用动词
-  - [ ] 缺项退出 2，齐全退出 0
+- [x] Task 3.1: `doctor` 动词 — 验证: `cmdDoctor({adb:'definitely-not-adb'})` 输出动词×依赖表并退出 2
+  - [x] 只读、不需 root、不写设备
+  - [x] 缺 kit 时列出仍可用动词
+  - [x] 缺项退出 2，齐全退出 0
 
-- [ ] Task 3.2: `--kind major` → 退出 4 — 验证: 无设备时 `upgrade --kind major` 退出 4
-  - [ ] `src/cli.mjs` 在设备发现前短路
-  - [ ] 捕获 `UnsupportedPlan` 输出"缺 vendor_boot 方案"
-  - [ ] `--kind` 非法值退出 2
+- [x] Task 3.2: `--kind major` → 退出 4 — 验证: 无设备时 `upgrade --kind major` 退出 4
+  - [x] `src/cli.mjs` 在设备发现前短路
+  - [x] 捕获 `UnsupportedPlan` 输出"缺 vendor_boot 方案"
+  - [x] `--kind` 非法值退出 2
 
-- [ ] Task 3.3: 文档收敛 — 验证: 三处退出码表一致
-  - [ ] `docs/HANDBOOK-系统升级.md` 顶部"历史文档"横幅
-  - [ ] `README.md` 命令表补 `doctor`，退出码补 4
-  - [ ] `CONTRIBUTING.md` 退出码补 4
+- [x] Task 3.3: 文档收敛 — 验证: 三处退出码表一致
+  - [x] `docs/HANDBOOK-系统升级.md` 顶部"历史文档"横幅
+  - [x] `README.md` 命令表补 `doctor`，退出码补 4
+  - [x] `CONTRIBUTING.md` 退出码补 4
 
-- [ ] Task 3.4: 发布前检查 — 验证: `pack:check` OK、`npm test` 16/16
-  - [ ] `scripts/pack-check.mjs` 断言无 `*.img/*.apk/*.so`
-  - [ ] `package.json` 升 `0.5.0`
-  - [ ] 重建 tarball 并记录 sha256
+- [x] Task 3.4: 发布前检查 — 验证: `pack:check` OK、`node --test` 22/22
+  - [x] `scripts/pack-check.mjs` 断言无 `*.img/*.apk/*.so`
+  - [x] `package.json` 升 `0.5.0`
+  - [ ] 重建 tarball 并记录 sha256（发布时执行，用户已说明发包不急）
 
 ---
 
@@ -114,9 +114,9 @@
   { "id": "2.2", "content": "judgeLk 关系判定三分支", "status": "completed" },
   { "id": "2.3", "content": "ota-prepare 默认自取件；lk 支持 active", "status": "completed" },
   { "id": "2.4", "content": "关系判定与取件幂等用例（22/22）", "status": "completed" },
-  { "id": "3.1", "content": "doctor 动词与依赖矩阵", "status": "pending" },
-  { "id": "3.2", "content": "--kind major 短路退出 4", "status": "pending" },
-  { "id": "3.3", "content": "文档收敛（HANDBOOK/README/CONTRIBUTING）", "status": "pending" },
-  { "id": "3.4", "content": "pack-check 加强 + 版本 0.5.0 + tarball", "status": "pending" }
+  { "id": "3.1", "content": "doctor 动词与依赖矩阵", "status": "completed" },
+  { "id": "3.2", "content": "--kind major 短路退出 4", "status": "completed" },
+  { "id": "3.3", "content": "文档收敛（HANDBOOK/README/CONTRIBUTING）", "status": "completed" },
+  { "id": "3.4", "content": "pack-check 加强 + 版本 0.5.0（tarball 留到发布）", "status": "completed" }
 ]
 ```
