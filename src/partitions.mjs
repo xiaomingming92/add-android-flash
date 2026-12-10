@@ -4,6 +4,14 @@ import { log, run, short } from "./util.mjs";
 export const INIT_BOOT_MAX = 8 * 1024 * 1024;
 const REMOTE_TMP = "/data/local/tmp/add-flash.img";
 
+/** 纯判据：取件结果是否可用（块设备 + 读回 == 源摘要）。 */
+export const extractVerdict = (sourceDigest, readbackDigest, isBlock) => {
+  if (!isBlock) return { ok: false, reason: "不是块设备（分区名不对？）" };
+  if (!sourceDigest) return { ok: false, reason: "读不到源分区摘要" };
+  if (readbackDigest !== sourceDigest) return { ok: false, reason: "取件读回摘要与源不一致" };
+  return { ok: true, reason: "" };
+};
+
 export class PartitionIO {
   constructor(dev) { this.dev = dev; }
 
@@ -41,6 +49,53 @@ export class PartitionIO {
       return false;
     }
     log("    [OK] 写后校验一致");
+    return true;
+  }
+
+  /** 从源槽取件到设备内文件；已存在且摘要一致则 SKIP。 */
+  extract(slot, dest = "/data/local/tmp/lk_source.img") {
+    const part = `lk_${slot}`;
+    if (!this.isBlock(part)) {
+      log(`    [x] /dev/block/by-name/${part} 不是块设备`);
+      return { ok: false, reason: "不是块设备" };
+    }
+    const source = this.sha256(part);
+    const existing = (this.dev.su(`sha256sum ${dest} 2>/dev/null`).match(/[0-9a-f]{64}/) || [])[0];
+    if (source && existing === source) {
+      log(`    [skip] ${dest} 已是源槽内容（${short(source)}）`);
+      return { ok: true, digest: source, skipped: true };
+    }
+    log(`    dd ${part} -> ${dest}`);
+    this.dev.su(`dd if=/dev/block/by-name/${part} of=${dest} bs=1M conv=fsync; sync`);
+    const readback = (this.dev.su(`sha256sum ${dest} 2>/dev/null`).match(/[0-9a-f]{64}/) || [])[0];
+    const v = extractVerdict(source, readback || null, true);
+    if (!v.ok) {
+      log(`    [x] ${v.reason}`);
+      return { ok: false, reason: v.reason };
+    }
+    log("    [OK] 取件读回一致");
+    return { ok: true, digest: readback, skipped: false };
+  }
+
+  /** 设备内直接搬运分区（不经过本地文件）。 */
+  copy(srcPart, dstPart) {
+    if (!this.isBlock(srcPart) || !this.isBlock(dstPart)) {
+      log("    [x] 源/目标不是块设备");
+      return false;
+    }
+    const want = this.sha256(srcPart);
+    const cmd = `blockdev --setrw /dev/block/by-name/${dstPart}; ` +
+      `dd if=/dev/block/by-name/${srcPart} of=/dev/block/by-name/${dstPart} bs=1M conv=fsync; sync`;
+    log(`    dd ${srcPart} -> ${dstPart}`);
+    this.dev.su(cmd);
+    const got = this.sha256(dstPart);
+    log(`    读回: ${short(got)}`);
+    log(`    期望: ${short(want)}`);
+    if (!want || got !== want) {
+      log("    [x] 搬运后校验不一致 —— 不要重启");
+      return false;
+    }
+    log("    [OK] 搬运校验一致");
     return true;
   }
 }

@@ -24,6 +24,9 @@ export function renderVerify(snapshot, verdicts) {
 
 export const exitCodeOf = (verdicts) => (verdicts.some((v) => v.decision === STOP) ? 3 : 0);
 
+/** 纯判据：摘要是否就是源槽 LK（搬根成功的判据）。 */
+export const sameAsSource = (digest, sourceDigest) => Boolean(digest) && digest === sourceDigest;
+
 export function summarize(verdicts) {
   if (verdicts.some((v) => v.decision === STOP)) return "STOP：有槽处于不可安全重启的状态";
   if (verdicts.some((v) => v.decision !== ALLOW)) return "WARN：可继续但需显式确认";

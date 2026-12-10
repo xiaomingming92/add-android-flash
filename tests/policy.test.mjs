@@ -41,3 +41,23 @@ test("exitCode：有 STOP 即 3", () => {
   assert.equal(p.exitCode([ok]), 0);
   assert.equal(p.exitCode([ok, stop]), 3);
 });
+
+test("judgeLk：与源一致 → ALLOW；未知 ≠ 源 → WARN", () => {
+  const p = new Policy(known);
+  const src = "bb".repeat(32);
+  assert.equal(p.judgeLk("lk_b", src, { sourceDigest: src, unlocked: true }).decision, "ALLOW");
+  assert.equal(p.judgeLk("lk_b", "ee".repeat(32), { sourceDigest: src, unlocked: true }).decision, "WARN");
+});
+
+test("judgeLk：已知原厂 / 已回锁 / 读不到 → STOP", () => {
+  const p = new Policy(known);
+  const src = "bb".repeat(32);
+  assert.equal(p.judgeLk("lk_b", known.lk_stock, { sourceDigest: src, unlocked: true }).decision, "STOP");
+  assert.equal(p.judgeLk("lk_b", src, { sourceDigest: src, unlocked: false }).decision, "STOP");
+  assert.equal(p.judgeLk("lk_b", null, { sourceDigest: src, unlocked: true }).decision, "STOP");
+});
+
+test("judgeLk：源槽按运行态采信（无需已知哈希）", () => {
+  const p = new Policy({});
+  assert.equal(p.judgeLk("lk_a", "ee".repeat(32), { sourceDigest: "ee".repeat(32), unlocked: true, isSource: true }).decision, "ALLOW");
+});

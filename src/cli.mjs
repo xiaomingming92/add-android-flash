@@ -112,6 +112,14 @@ export async function main(argv0 = process.argv.slice(2)) {
     return 2;
   }
 
+  const target = String(flags.target ?? "other");
+  const force = Boolean(flags.force);
+  const lkSource = String(flags["lk-source"] ?? (verb === "lk" ? "file" : "active"));
+  if (!["active", "file"].includes(lkSource)) {
+    log(`[x] --lk-source 只能是 active/file（收到 ${lkSource}）`);
+    return 2;
+  }
+
   const adb = findTool("adb");
   const fb = findTool("fastboot");
   const dev = Device.discover(adb, fb);
@@ -126,14 +134,42 @@ export async function main(argv0 = process.argv.slice(2)) {
   if (verb === "status") return app.cmdStatus(ctx);
   if (verb === "verify") return app.cmdVerify(ctx);
   if (verb === "gate") return app.cmdGate(ctx, flags["expect-init-boot"]);
-  if (verb === "ota-prepare") return app.cmdOtaPrepare(ctx, String(flags.target ?? "other"));
+  if (verb === "ota-prepare") {
+    if (lkSource === "file") {
+      if (!flags.image) {
+        log("[x] --lk-source file 需要 --image（要搬的是哪个 lk 镜像）");
+        return 2;
+      }
+      const lkPath = path.resolve(String(flags.image));
+      if (!fs.existsSync(lkPath)) {
+        log(`[x] 找不到镜像: ${lkPath}`);
+        return 1;
+      }
+      const lkImage = app.loadImage(lkPath, "lk");
+      log(`镜像 : ${lkImage.name}  ${lkImage.size} B  ${lkImage.digest.slice(0, 16)}…`);
+      return app.cmdOtaPrepare(ctx, target, "file", lkImage);
+    }
+    return app.cmdOtaPrepare(ctx, target, "active", null);
+  }
   if (verb === "ota-finish") return app.cmdOtaFinish(ctx, String(flags.target ?? "a"));
   if (verb === "perf") return app.cmdPerf(ctx, String(flags.action ?? rest[1] ?? "status"));
 
-  if (verb === "lk" && !flags.image) {
-    log("[x] lk 必须显式给 --image（要搬的是哪个 lk 镜像）");
-    return 2;
+  if (verb === "lk") {
+    if (lkSource === "active") return app.cmdLk(ctx, null, target, force, "active");
+    if (!flags.image) {
+      log("[x] lk --lk-source file 需要 --image（要搬的是哪个 lk 镜像）");
+      return 2;
+    }
+    const lkPath = path.resolve(String(flags.image));
+    if (!fs.existsSync(lkPath)) {
+      log(`[x] 找不到镜像: ${lkPath}`);
+      return 1;
+    }
+    const lkImage = app.loadImage(lkPath, "lk");
+    log(`镜像 : ${lkImage.name}  ${lkImage.size} B  ${lkImage.digest.slice(0, 16)}…`);
+    return app.cmdLk(ctx, lkImage, target, force, "file");
   }
+
   const imagePath = path.resolve(
     String(flags.image ?? (verb === "restore" ? STOCK_INIT_BOOT : DEFAULT_INIT_BOOT))
   );
@@ -141,14 +177,10 @@ export async function main(argv0 = process.argv.slice(2)) {
     log(`[x] 找不到镜像: ${imagePath}`);
     return 1;
   }
-  const kind = verb === "lk" ? "lk" : "init_boot";
-  const image = app.loadImage(imagePath, kind);
+  const image = app.loadImage(imagePath, "init_boot");
   log(`镜像 : ${image.name}  ${image.size} B  ${image.digest.slice(0, 16)}…`);
 
-  const target = String(flags.target ?? "other");
-  const force = Boolean(flags.force);
   if (verb === "flash" || verb === "restore") return app.cmdFlash(ctx, image);
   if (verb === "upgrade") return app.cmdUpgrade(ctx, image, target, force);
-  if (verb === "lk") return app.cmdLk(ctx, image, target, force);
   return 2;
 }

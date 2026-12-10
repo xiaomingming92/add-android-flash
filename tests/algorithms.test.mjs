@@ -2,7 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { ensurePartition, exitCodeOf, summarize } from "../src/algorithms.mjs";
+import { ensurePartition, exitCodeOf, sameAsSource, summarize } from "../src/algorithms.mjs";
+import { extractVerdict } from "../src/partitions.mjs";
 import { table } from "../src/util.mjs";
 
 const img = { path: "x.img", digest: "dd".repeat(32), size: 8 * 1024 * 1024, kind: "init_boot", name: "x.img" };
@@ -38,4 +39,19 @@ test("summarize / exitCode 与决策一致", () => {
   assert.equal(summarize([{ decision: "STOP" }]).startsWith("STOP"), true);
   assert.equal(exitCodeOf([{ decision: "ALLOW" }]), 0);
   assert.equal(exitCodeOf([{ decision: "STOP" }]), 3);
+});
+
+test("sameAsSource：空值不算一致", () => {
+  const d = "aa".repeat(32);
+  assert.equal(sameAsSource(d, d), true);
+  assert.equal(sameAsSource("bb".repeat(32), d), false);
+  assert.equal(sameAsSource(null, d), false);
+});
+
+test("extractVerdict：块设备 / 读回一致 才通过", () => {
+  const d = "aa".repeat(32);
+  assert.equal(extractVerdict(d, d, true).ok, true);
+  assert.equal(extractVerdict(d, "bb".repeat(32), true).ok, false);
+  assert.equal(extractVerdict(d, d, false).ok, false);
+  assert.equal(extractVerdict(null, d, true).ok, false);
 });

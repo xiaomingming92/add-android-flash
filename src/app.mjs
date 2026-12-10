@@ -1,4 +1,4 @@
-// 控制函数：编排 preflight → judge → plan → execute → recheck。不含业务规则。
+﻿// 控制函数：编排 preflight → judge → plan → execute → recheck。不含业务规则。
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -152,13 +152,29 @@ export function cmdUpgrade(ctx, image, targetArg, force) {
   return rc === 0 ? 0 : 3;
 }
 
-export function cmdLk(ctx, image, targetArg, force) {
+export function cmdLk(ctx, image, targetArg, force, lkSource = "file") {
   if (!ctx.dev.hasRoot()) { log("[x] lk 需要 root"); return 2; }
   const pair = prepareTarget(ctx, targetArg);
   if (!pair) return 2;
   const [cur, target] = pair;
   const writer = new PartitionIO(ctx.dev);
   log(`活动槽 _${cur}  →  目标槽 _${target}（搬根）`);
+
+  if (lkSource === "active") {
+    const sourceDigest = writer.sha256(`lk_${cur}`);
+    const unlocked = ctx.dev.prop("ro.boot.flash.locked") === "0";
+    const targetDigest = writer.sha256(`lk_${target}`);
+    const v = ctx.policy.judgeLk(`lk_${target}`, targetDigest, { sourceDigest, unlocked });
+    log(`目标 lk_${target}  ${short(targetDigest)}  ${v.label}  ${v.decision}`);
+    if (v.decision === "STOP") { log(`[STOP] ${v.reason}`); return 3; }
+    if (v.decision === "WARN" && !force) { log(`[WARN] ${v.reason}；确认继续请加 --force`); return 2; }
+    if (ctx.dryRun) { log(`[dry-run] 将把 lk_${cur} 复制到 lk_${target}`); return 0; }
+    if (!confirm(`把 lk_${cur} 直接复制到 lk_${target}（高危）？`, ctx.assumeYes)) return 2;
+    if (!writer.copy(`lk_${cur}`, `lk_${target}`)) return 1;
+    const rc = cmdVerify(ctx);
+    return rc === 0 ? 0 : 3;
+  }
+
   if (!gate(ctx, `lk_${target}`, writer.sha256(`lk_${target}`), force)) return 3;
   if (ctx.dryRun) { log("[dry-run] 不写设备"); return 0; }
   if (!confirm(`把 ${image.name} 写入 lk_${target}（高危）？`, ctx.assumeYes)) return 2;
@@ -319,7 +335,7 @@ export function cmdGate(ctx, expectInitBootPath) {
 // OTA workflow（解锁机专用：见 docs/WORKFLOW-解锁机的定制升级.md）
 // --------------------------------------------------------------------------
 
-const REPO = path.resolve(KIT, "..");
+const ROOT = path.resolve(HERE, "..");
 
 function push(ctx, localPath, remotePath) {
   const r = run(ctx.dev.adb, ["-s", ctx.dev.serial, "push", localPath, remotePath], { timeout: 120_000 });
@@ -327,8 +343,8 @@ function push(ctx, localPath, remotePath) {
   return r.status === 0;
 }
 
-/** 升级前：解析目标槽 → 写会话钉 → 备份 misc → 起 LK 守护。 */
-export function cmdOtaPrepare(ctx, targetArg = "other") {
+/** 升级前：解析目标槽 → 取件 → 写会话钉 → 备份 misc → 起 LK 守护。 */
+export function cmdOtaPrepare(ctx, targetArg = "other", lkSource = "active", image = null) {
   if (!ctx.dev.hasRoot()) {
     log("[x] ota-prepare 需要 root（当前系统还没有 root）");
     return 2;
@@ -341,15 +357,48 @@ export function cmdOtaPrepare(ctx, targetArg = "other") {
   }
   const { source, target } = resolved;
   const writer = new PartitionIO(ctx.dev);
-  const sourceDigest = writer.sha256(`lk_${source}`);
+
+  let sourceDigest = null;
+  if (lkSource === "active") {
+    if (ctx.dryRun) {
+      sourceDigest = writer.sha256(`lk_${source}`);
+    } else {
+      const ex = writer.extract(source);
+      if (!ex.ok) {
+        log(`[x] 自取件失败：${ex.reason}`);
+        return 1;
+      }
+      sourceDigest = ex.digest;
+    }
+  } else {
+    if (!image) {
+      log("[x] --lk-source file 缺 --image");
+      return 2;
+    }
+    sourceDigest = image.digest;
+    if (!ctx.dryRun && !push(ctx, image.path, "/data/local/tmp/lk_source.img")) {
+      log("[x] 推送 LK 镜像失败");
+      return 1;
+    }
+  }
   if (!sourceDigest) {
     log(`[x] 读不到 lk_${source} 摘要（无 root 或分区名不对）`);
     return 2;
   }
 
   log(`活动槽 _${source}  →  目标槽 _${target}`);
-  log(`源 LK ${short(sourceDigest)}`);
+  log(`源 LK ${short(sourceDigest)}（${lkSource === "active" ? "自取件" : "文件"}）`);
 
+  const unlocked = ctx.dev.prop("ro.boot.flash.locked") === "0";
+  const srcVerdict = ctx.policy.judgeLk(`lk_${source}`, sourceDigest, {
+    sourceDigest,
+    unlocked,
+    isSource: true,
+  });
+  if (srcVerdict.decision === "STOP") {
+    log(`[STOP] ${srcVerdict.reason}`);
+    return 3;
+  }
   const known = ctx.policy.known();
   if (known.lk_xingc && sourceDigest !== known.lk_xingc) {
     log("[warn] 源 LK 不等于已知补丁哈希；按「当前在跑」采信（Spec S3.2）");
@@ -378,9 +427,7 @@ export function cmdOtaPrepare(ctx, targetArg = "other") {
   const miscOk = ctx.dev.su("[ -s /sdcard/misc_before_ota.img ] && echo yes").includes("yes");
   log(`misc 备份 → /sdcard/misc_before_ota.img  ${miscOk ? "PASS" : "FAIL"}`);
 
-  // Task 2.3 会把这里换成「从源槽自取件」；当前仍用 kit 里的补丁 LK
-  const lkPushed = push(ctx, path.join(KIT, "02-custom", "lk_xingc_748a4e10.img"), "/data/local/tmp/lk_source.img");
-  const watchPushed = push(ctx, path.join(REPO, "scripts", "lk-watch.sh"), "/data/adb/lk-watch.sh");
+  const watchPushed = push(ctx, path.join(ROOT, "scripts", "lk-watch.sh"), "/data/adb/lk-watch.sh");
   ctx.dev.su("chmod 755 /data/adb/lk-watch.sh");
   ctx.dev.su(`nohup sh /data/adb/lk-watch.sh ${target} /data/local/tmp/lk_source.img >/dev/null 2>&1 &`);
   const running = ctx.dev
@@ -390,7 +437,7 @@ export function cmdOtaPrepare(ctx, targetArg = "other") {
   log(`LK 守护（lk_${target}）→ ${watcherOk ? "running" : "not running"}`);
 
   log("");
-  if (miscOk && watcherOk && lkPushed && watchPushed) {
+  if (miscOk && watcherOk && watchPushed) {
     log("[READY] 现在去：设置 → 系统升级 → 本地升级 → 选全量包");
     log("        装完提示重启先别点；重启前跑 add-flash gate");
     return 0;
@@ -408,7 +455,7 @@ export function cmdOtaFinish(ctx, target) {
     log("    具体见 docs/RECORD-19.11-to-29.10-升级实录.md");
     return 2;
   }
-  push(ctx, path.join(REPO, "scripts", "ota-finish.sh"), "/data/local/tmp/ota-finish.sh");
+  push(ctx, path.join(ROOT, "scripts", "ota-finish.sh"), "/data/local/tmp/ota-finish.sh");
   ctx.dev.su("chmod 755 /data/local/tmp/ota-finish.sh");
   const r = ctx.dev.su(`sh /data/local/tmp/ota-finish.sh ${target}`, 300_000);
   for (const line of r.split(/\r?\n/)) if (line.trim()) log("    " + line);
@@ -492,8 +539,8 @@ export async function cmdPerf(ctx, action) {
   }
 
   if (a === "on") {
-    const ok1 = push(ctx, path.join(REPO, "scripts", "power-unlock.sh"), "/data/local/tmp/power-unlock.sh");
-    const ok2 = push(ctx, path.join(REPO, "scripts", "power-policy.conf"), "/data/local/tmp/power-policy.conf");
+    const ok1 = push(ctx, path.join(ROOT, "scripts", "power-unlock.sh"), "/data/local/tmp/power-unlock.sh");
+    const ok2 = push(ctx, path.join(ROOT, "scripts", "power-policy.conf"), "/data/local/tmp/power-policy.conf");
     if (!ok1 || !ok2) {
       log("[x] 推送脚本/配置失败");
       return 1;
@@ -533,3 +580,4 @@ export async function cmdPerf(ctx, action) {
   log(`[x] 未知动作: ${action}（on | off | status）`);
   return 2;
 }
+

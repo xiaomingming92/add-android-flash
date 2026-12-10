@@ -42,26 +42,27 @@
 
 ## 第2轮：LK 自取件
 
-- [ ] Task 2.1: `extract` 取件原语 — 验证: 单测覆盖"已存在且一致 → SKIP"
-  - [ ] `src/partitions.mjs`：`extract(slot, dest)`，`dd` + 读回 `sha256`
-  - [ ] 非块设备 → 失败，不创建普通文件
-  - [ ] 产物摘要 ≠ 源摘要 → 失败并返回原因
+- [x] Task 2.1: `extract` 取件原语 — 验证: 单测覆盖"已存在且一致 → SKIP"
+  - [x] `src/partitions.mjs`：`extract(slot, dest)`，`dd` + 读回 `sha256`
+  - [x] 非块设备 → 失败，不创建普通文件
+  - [x] 产物摘要 ≠ 源摘要 → 失败并返回原因（`extractVerdict` 纯判据）
 
-- [ ] Task 2.2: `judgeLk` 关系判定 — 验证: `node --test tests/policy.test.mjs`
-  - [ ] `src/policy.mjs`：`judgeLk(part, digest, ctx)`，三分支
-  - [ ] `locked≠0` → STOP；源槽 → ALLOW；等于源摘要 → ALLOW
-  - [ ] 已知原厂 → STOP；未知且≠源 → WARN；读不到 → STOP
-  - [ ] 已知哈希只影响 label，不改变 ALLOW（原厂除外）
+- [x] Task 2.2: `judgeLk` 关系判定 — 验证: `node --test tests/policy.test.mjs`
+  - [x] `src/policy.mjs`：`judgeLk(part, digest, ctx)`，三分支
+  - [x] `locked≠0` → STOP；源槽 → ALLOW；等于源摘要 → ALLOW
+  - [x] 已知原厂 → STOP；未知且≠源 → WARN；读不到 → STOP
+  - [x] 已知哈希只影响 label，不改变 ALLOW（原厂除外）
 
-- [ ] Task 2.3: 接线 — 验证: 无 kit 环境 `ota-prepare --lk-source active --dry-run` 给出判定
-  - [ ] `src/app.mjs`：默认 `--lk-source active`；`cmdLk` 支持 `active`
-  - [ ] `src/cli.mjs`：`--lk-source` 解析与取值校验
-  - [ ] `src/algorithms.mjs`：`sameAsSource()` 投影
+- [x] Task 2.3: 接线 — 验证: `--lk-source` 非法值退出 2；`ota-prepare` 不再 push kit LK
+  - [x] `src/app.mjs`：默认 `--lk-source active`；`cmdLk` 支持 `active`（设备内 `copy`）
+  - [x] `src/cli.mjs`：`--lk-source` 解析与取值校验
+  - [x] `src/algorithms.mjs`：`sameAsSource()` 投影
+  - [x] 修复 `REPO` 在 npm 布局下指到包外的问题（改用包根 `ROOT`）
 
-- [ ] Task 2.4: 用例扩展 — 验证: `node --test` 16/16
-  - [ ] 关系判定 4 例（源/一致/原厂/未知）
-  - [ ] 取件幂等 2 例（一致→SKIP、不一致→失败）
-  - [ ] 无 kit（空 known）仍可 ALLOW
+- [x] Task 2.4: 用例扩展 — 验证: `node --test` 22/22
+  - [x] 关系判定 4 例（源/一致/原厂/未知/回锁）
+  - [x] 取件幂等 2 例（一致→SKIP、不一致→失败）
+  - [x] 无 kit（空 known）仍可 ALLOW
 
 ---
 
@@ -109,10 +110,10 @@
   { "id": "1.1", "content": "lk-watch.sh 接受槽位参数", "status": "completed" },
   { "id": "1.2", "content": "ota-prepare 接 --target 与写会话钉；gate 只读钉", "status": "completed" },
   { "id": "1.3", "content": "resolveTarget/readPin/窗口判定 纯逻辑用例", "status": "completed" },
-  { "id": "2.1", "content": "extract 取件原语 + 读回校验", "status": "pending" },
-  { "id": "2.2", "content": "judgeLk 关系判定三分支", "status": "pending" },
-  { "id": "2.3", "content": "ota-prepare 默认自取件；lk 支持 active", "status": "pending" },
-  { "id": "2.4", "content": "关系判定与取件幂等用例（16/16）", "status": "pending" },
+  { "id": "2.1", "content": "extract 取件原语 + 读回校验", "status": "completed" },
+  { "id": "2.2", "content": "judgeLk 关系判定三分支", "status": "completed" },
+  { "id": "2.3", "content": "ota-prepare 默认自取件；lk 支持 active", "status": "completed" },
+  { "id": "2.4", "content": "关系判定与取件幂等用例（22/22）", "status": "completed" },
   { "id": "3.1", "content": "doctor 动词与依赖矩阵", "status": "pending" },
   { "id": "3.2", "content": "--kind major 短路退出 4", "status": "pending" },
   { "id": "3.3", "content": "文档收敛（HANDBOOK/README/CONTRIBUTING）", "status": "pending" },

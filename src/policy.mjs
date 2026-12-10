@@ -24,6 +24,21 @@ export class Policy {
     return makeVerdict(part, digest, label, ALLOW, "");
   }
 
+  /**
+   * 关系判定：目标槽 LK 是否等于源槽 LK。
+   * 已知哈希只是"额外标签"；判据是关系（Spec §3）。
+   */
+  judgeLk(part, digest, ctx = {}) {
+    const { sourceDigest = null, unlocked = true, isSource = false } = ctx;
+    const label = this.classify(digest);
+    if (unlocked === false) return makeVerdict(part, digest, label, STOP, "设备已回锁（flash.locked≠0）");
+    if (!digest) return makeVerdict(part, digest, label, STOP, "读不到摘要（分区名错或权限不足）");
+    if (isSource) return makeVerdict(part, digest, "运行中", ALLOW, "源槽 LK，按运行态采信");
+    if (digest === sourceDigest) return makeVerdict(part, digest, "与源一致", ALLOW, "与源槽 LK 一致");
+    if (label === "lk_stock") return makeVerdict(part, digest, label, STOP, "解锁态 + 原厂 LK = 起不来（INC-001）");
+    return makeVerdict(part, digest, label, WARN, "不是源槽 LK，可能是目标版本原厂 LK");
+  }
+
   exitCode(verdicts) {
     return verdicts.some((v) => v.decision === STOP) ? 3 : 0;
   }

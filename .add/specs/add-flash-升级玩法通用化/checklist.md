@@ -12,7 +12,8 @@
 
 ## 一、测试与构建 [T]
 
-- [x] [T] `node --test` 17/17（现有 10 + 新增 7） — 证据: `pass 17 fail 0`（2026-12-10）|审计: 未接线（无 DATABASE_URL）
+- [x] [T] `node --test` 22/22（现有 10 + 新增 12） — 证据: `pass 22 fail 0`（2026-12-10）|审计: 未接线（无 DATABASE_URL）
+- [x] [T] `node bin/add-flash.mjs ota-prepare --lk-source x` 退出 2 — 证据: `exit=2` + "只能是 active/file"|审计: 未接线
 - [x] [T] `node bin/add-flash.mjs gate --target b` 无设备时退出 2 — 证据: `exit=2` + "gate 只认会话钉"|审计: 未接线
 - [x] [T] `node bin/add-flash.mjs ota-prepare --target x` 退出 2 — 证据: `exit=2` + "只能是 other/a/b"|审计: 未接线
 - [ ] [T] `node scripts/pack-check.mjs` 输出 `[OK]` — 证据: (待填写)|审计: (待填写)
@@ -28,7 +29,9 @@
 - [ ] [E] 无敏感信息（序列号形态 / `C:\Users\<name>` 路径） — 证据: (待填写)|审计: (待填写)
 - [x] [E] `gate` 不再接受 `--target`（`grep -n "target" src/cli.mjs` 核对分支） — 证据: 设备发现前判定并退出 2|审计: 未接线
 - [x] [E] `lk_a` / `init_boot_a` 硬编码已从 `cmdGate` 移除 — 证据: `grep lk_a\|init_boot_a src/app.mjs` 返回空|审计: 未接线
-- [ ] [E] `dependencies` 仍为空 — 证据: (待填写)|审计: (待填写)
+- [x] [E] `dependencies` 仍为空 — 证据: `package.json` 只有 `devDependencies`|审计: 未接线
+- [x] [E] `ota-prepare` 不再 push kit 里的 LK 镜像（默认自取件） — 证据: `grep 02-custom src/app.mjs` 仅命中 knownDigests|审计: 未接线
+- [x] [E] 包根解析不再用 `KIT/..`（npm 布局下会指到包外） — 证据: `ROOT = resolve(HERE, "..")`|审计: 未接线
 
 ---
 
