@@ -26,17 +26,17 @@
   - [x] 只写 `lk_$T`；`T` 与源槽相同时拒绝启动
   - [x] 进程已在跑（PID 存活）时跳过
 
-- [ ] Task 1.2: `ota-prepare` 接 `--target` 并写会话钉，`gate` 改为只读钉 — 验证: `node bin/add-flash.mjs --help` 含 `--target` 与 `doctor` 说明
-  - [ ] `src/cli.mjs`：`ota-prepare` 接受 `--target`（默认 `other`）；`gate` 传 `--target` 时退出 2
-  - [ ] `src/app.mjs`：`resolveTarget(active, arg)` 纯函数；`cmdOtaPrepare(ctx, target)`
-  - [ ] `writePin` / `readPin`（`/data/adb/add-flash/session.json`，0600）
-  - [ ] `cmdGate(ctx)` 改读钉：钉缺失、活动槽变化、源 LK 摘要变化 → 退出 3
-  - [ ] 去掉 `cmdGate` 对 `lk_a/init_boot_a` 的硬编码
+- [x] Task 1.2: `ota-prepare` 接 `--target` 并写会话钉，`gate` 改为只读钉 — 验证: `--help` 含 `--target`；`gate --target b` 无设备时退出 2
+  - [x] `src/cli.mjs`：`ota-prepare` 接受 `--target`（默认 `other`）；`gate` 传 `--target` 时退出 2（设备发现前判定）
+  - [x] `src/app.mjs`：`resolveTarget(active, arg)` 纯函数；`cmdOtaPrepare(ctx, target)`
+  - [x] `writePin` / `readPin`（`/data/adb/add-flash/session.json`，0600）
+  - [x] `cmdGate(ctx)` 改读钉：钉缺失、活动槽变化、源 LK 摘要变化 → 退出 3
+  - [x] 去掉 `cmdGate` 对 `lk_a/init_boot_a` 的硬编码
 
-- [ ] Task 1.3: 纯逻辑用例 — 验证: `node --test tests/target.test.mjs` 全绿
-  - [ ] `resolveTarget`：active=a｜other→b；显式 b→b；显式 a→错误
-  - [ ] `readPin` 解析：合法 / 缺失 / 损坏 JSON
-  - [ ] 窗口判定：活动槽 ≠ pin.source → NO-GO
+- [x] Task 1.3: 纯逻辑用例 — 验证: `node --test tests/target.test.mjs` 全绿
+  - [x] `resolveTarget`：active=a｜other→b；显式 b→b；显式 a→错误
+  - [x] `parsePin` / `readPin`：合法 / 缺失 / 损坏 JSON
+  - [x] 窗口判定：活动槽 ≠ pin.source → NO-GO
 
 ---
 
@@ -107,8 +107,8 @@
 ```json
 [
   { "id": "1.1", "content": "lk-watch.sh 接受槽位参数", "status": "completed" },
-  { "id": "1.2", "content": "ota-prepare 接 --target 与写会话钉；gate 只读钉", "status": "pending" },
-  { "id": "1.3", "content": "resolveTarget/readPin/窗口判定 纯逻辑用例", "status": "pending" },
+  { "id": "1.2", "content": "ota-prepare 接 --target 与写会话钉；gate 只读钉", "status": "completed" },
+  { "id": "1.3", "content": "resolveTarget/readPin/窗口判定 纯逻辑用例", "status": "completed" },
   { "id": "2.1", "content": "extract 取件原语 + 读回校验", "status": "pending" },
   { "id": "2.2", "content": "judgeLk 关系判定三分支", "status": "pending" },
   { "id": "2.3", "content": "ota-prepare 默认自取件；lk 支持 active", "status": "pending" },

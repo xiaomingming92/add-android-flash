@@ -22,16 +22,18 @@ const HELP = `add-flash —— PD2509 升级保 root
 动词:
   status   只读：设备/构建/槽 + 两槽 init_boot/lk 哈希与判定
   verify   只读：判定当前是否可安全重启（需要 root）
-  gate     重启前闸门：lk_a 补丁版 + init_boot_a 就绪 + misc 备份（需要 root）
+  gate     重启前闸门：读会话钉，判 lk / init_boot / misc（需要 root）
   flash    刷活动槽 init_boot（fastbootd），然后重启并验证 root
   restore  活动槽写回原厂 init_boot（撤销 root）
   upgrade  把 root 写进对槽（OTA 目标槽），不重启
   lk       把 lk 写进指定槽（搬根，高危）
+  ota-prepare 升级前：解析目标槽 + 写会话钉 + 备份 misc + 起 LK 守护
+  ota-finish  升级后：取 init_boot → ksud boot-patch → 写回 → 闸门
   perf     性能上限 + 温控适配：perf status | perf on | perf off
 
 选项:
   --image <file>    镜像（flash 默认 kit 的 KSU 版；upgrade 建议传目标版本）
-  --target <other|a|b>  upgrade/lk 的目标槽（默认 other）
+  --target <other|a|b>  ota-prepare / upgrade / lk 的目标槽（默认 other）
   --expect-init-boot <file>  gate 用：init_boot_a 必须精确等于这个文件
   --yes             跳过确认
   --dry-run         只检查，不写设备
@@ -100,6 +102,15 @@ export async function main(argv0 = process.argv.slice(2)) {
     console.log(HELP);
     return 2;
   }
+  // 用法错误在设备发现之前判定：没有真机也要能测
+  if (verb === "gate" && flags.target !== undefined) {
+    log("[x] gate 只认会话钉，不接受 --target；要换目标请重跑 ota-prepare");
+    return 2;
+  }
+  if (verb === "ota-prepare" && flags.target !== undefined && !["other", "a", "b"].includes(String(flags.target))) {
+    log(`[x] --target 只能是 other/a/b（收到 ${flags.target}）`);
+    return 2;
+  }
 
   const adb = findTool("adb");
   const fb = findTool("fastboot");
@@ -115,7 +126,7 @@ export async function main(argv0 = process.argv.slice(2)) {
   if (verb === "status") return app.cmdStatus(ctx);
   if (verb === "verify") return app.cmdVerify(ctx);
   if (verb === "gate") return app.cmdGate(ctx, flags["expect-init-boot"]);
-  if (verb === "ota-prepare") return app.cmdOtaPrepare(ctx);
+  if (verb === "ota-prepare") return app.cmdOtaPrepare(ctx, String(flags.target ?? "other"));
   if (verb === "ota-finish") return app.cmdOtaFinish(ctx, String(flags.target ?? "a"));
   if (verb === "perf") return app.cmdPerf(ctx, String(flags.action ?? rest[1] ?? "status"));
 

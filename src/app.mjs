@@ -1,5 +1,6 @@
 // 控制函数：编排 preflight → judge → plan → execute → recheck。不含业务规则。
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -185,11 +186,76 @@ export function cmdFlash(ctx, image) {  if (image.size > 8 * 1024 * 1024) { log(
 }
 
 /**
- * 重启前闸门：三项检查全绿才允许重启进新系统。
+ * 目标槽与会话钉。
  *
- *   ① lk_a 必须是补丁版（否则"已解锁 + 官方 LK"= INC-001）
- *   ② init_boot_a 必须已不是 19.11 原厂；给了 --expect-init-boot 就精确比对
- *   ③ /sdcard/misc_before_ota.img 存在（槽位标记的退路）
+ * 槽位由设备事实推导（不靠人/agent 记），并在 prepare 时写进设备端钉；
+ * gate 只读钉——否则重启后 other 会翻面，闸门会把旧槽看成目标槽。
+ */
+const PIN_DIR = "/data/adb/add-flash";
+const PIN_PATH = `${PIN_DIR}/session.json`;
+
+/** 纯判据：活动槽 + 意图 → 目标槽。 */
+export function resolveTarget(active, arg) {
+  if (active !== "a" && active !== "b") return { error: "读不到当前活动槽（ro.boot.slot_suffix）" };
+  const want = arg ?? "other";
+  if (want === "other") return { source: active, target: active === "a" ? "b" : "a" };
+  if (want !== "a" && want !== "b") return { error: `--target 只能是 other/a/b（收到 ${want}）` };
+  if (want === active) return { error: `目标槽 _${want} 就是活动槽；升级写的是对槽` };
+  return { source: active, target: want };
+}
+
+export function parsePin(text) {
+  try {
+    const p = JSON.parse(String(text ?? ""));
+    if (!p || (p.sourceSlot !== "a" && p.sourceSlot !== "b")) return null;
+    if (p.targetSlot !== "a" && p.targetSlot !== "b") return null;
+    if (typeof p.sourceLkDigest !== "string" || !/^[0-9a-f]{64}$/.test(p.sourceLkDigest)) return null;
+    return p;
+  } catch {
+    return null;
+  }
+}
+
+/** 纯判据：钉 + 现状 → 窗口是否还开着。 */
+export function pinWindow(pin, active, sourceDigest) {
+  if (!pin) return { ok: false, reason: "没有会话钉（先跑 add-flash ota-prepare）" };
+  if (active !== pin.sourceSlot) {
+    return { ok: false, reason: `活动槽已从 _${pin.sourceSlot} 变成 _${active}，窗口已关闭` };
+  }
+  if (sourceDigest !== pin.sourceLkDigest) {
+    return { ok: false, reason: "源槽 LK 摘要与钉不一致（源根已被替换）" };
+  }
+  return { ok: true, reason: "" };
+}
+
+function readPin(ctx) {
+  return parsePin(ctx.dev.su(`cat ${PIN_PATH} 2>/dev/null`));
+}
+
+function writePin(ctx, pin) {
+  const tmp = path.join(os.tmpdir(), `add-flash-pin-${process.pid}.json`);
+  fs.writeFileSync(tmp, JSON.stringify(pin, null, 2), "utf8");
+  try {
+    const pushed = run(ctx.dev.adb, ["-s", ctx.dev.serial, "push", tmp, "/data/local/tmp/add-flash-pin.json"], {
+      timeout: 30_000,
+    });
+    if (pushed.status !== 0) return false;
+    const out = ctx.dev.su(
+      `mkdir -p ${PIN_DIR} && cp /data/local/tmp/add-flash-pin.json ${PIN_PATH} && chmod 600 ${PIN_PATH} && cat ${PIN_PATH}`
+    );
+    return parsePin(out) !== null;
+  } finally {
+    try { fs.unlinkSync(tmp); } catch { /* ignore */ }
+  }
+}
+
+/**
+ * 重启前闸门：只认 prepare 留下的会话钉。
+ *
+ *   ① 窗口还开着：活动槽 == pin.source，源 LK 摘要未变
+ *   ② lk_<target> == 源 LK 摘要（搬根成功）
+ *   ③ init_boot_<target> 已就绪（给了 --expect-init-boot 就精确比对）
+ *   ④ /sdcard/misc_before_ota.img 存在（槽位标记的退路）
  */
 export function cmdGate(ctx, expectInitBootPath) {
   if (!ctx.dev.hasRoot()) {
@@ -198,12 +264,23 @@ export function cmdGate(ctx, expectInitBootPath) {
   }
   const writer = new PartitionIO(ctx.dev);
   const known = ctx.policy.known();
-  const lk = writer.sha256("lk_a");
-  const ib = writer.sha256("init_boot_a");
+
+  const pin = readPin(ctx);
+  const active = ctx.dev.activeSlot();
+  const sourceDigest = pin ? writer.sha256(`lk_${pin.sourceSlot}`) : null;
+  const win = pinWindow(pin, active, sourceDigest);
+  if (!win.ok) {
+    log(`[NO-GO] ${win.reason}`);
+    if (!pin) log("       → 先跑 add-flash ota-prepare --target other");
+    return 3;
+  }
+
+  const lk = writer.sha256(`lk_${pin.targetSlot}`);
+  const ib = writer.sha256(`init_boot_${pin.targetSlot}`);
 
   const rows = [];
-  const lkOk = Boolean(known.lk_xingc) && lk === known.lk_xingc;
-  rows.push(["lk_a", short(lk), lkOk ? "PASS" : "FAIL", "必须是补丁 LK（748a4e10…）"]);
+  const lkOk = lk === pin.sourceLkDigest;
+  rows.push([`lk_${pin.targetSlot}`, short(lk), lkOk ? "PASS" : "FAIL", "必须等于源槽 LK 摘要（搬根）"]);
 
   let ibOk;
   let ibNote;
@@ -213,13 +290,14 @@ export function cmdGate(ctx, expectInitBootPath) {
     ibNote = `必须等于 ${path.basename(expectInitBootPath)}`;
   } else {
     ibOk = Boolean(ib) && ib !== known.init_boot_stock;
-    ibNote = "必须已不是 19.11 原厂（给了 --expect-init-boot 才能确认是 KSU 版）";
+    ibNote = "必须已不是原厂（给了 --expect-init-boot 才能确认是 KSU 版）";
   }
-  rows.push(["init_boot_a", short(ib), ibOk ? "PASS" : "FAIL", ibNote]);
+  rows.push([`init_boot_${pin.targetSlot}`, short(ib), ibOk ? "PASS" : "FAIL", ibNote]);
 
   const miscBackup = "/sdcard/misc_before_ota.img";
   const miscOk = ctx.dev.su(`[ -s ${miscBackup} ] && echo yes`).includes("yes");
   rows.push(["misc 备份", miscOk ? miscBackup : "(缺失)", miscOk ? "PASS" : "FAIL", "槽位标记的退路"]);
+  rows.unshift(["会话钉", `_${pin.sourceSlot} → _${pin.targetSlot}`, "PASS", "gate 只认钉"]);
 
   log("");
   log(table(rows, ["检查项", "当前值", "结论", "要求"]));
@@ -227,12 +305,12 @@ export function cmdGate(ctx, expectInitBootPath) {
 
   const allOk = lkOk && ibOk && miscOk;
   if (allOk) {
-    log("[GO] 三项全绿，可以重启");
+    log("[GO] 窗口开着、目标槽就绪，可以重启");
     return 0;
   }
   log("[NO-GO] 先修上面的 FAIL，再重启：");
-  if (!lkOk) log("       lk_a 不是补丁版 → scripts/lk-watch.sh 应把它改回；或 add-flash lk --image lk_xingc_748a4e10.img --target a --yes");
-  if (!ibOk) log("       init_boot_a 未就绪 → add-flash upgrade --image <修补后的 29.10 init_boot> --yes");
+  if (!lkOk) log(`       lk_${pin.targetSlot} 与源不一致 → 重跑 ota-prepare（守护应在安装期把它改回）`);
+  if (!ibOk) log(`       init_boot_${pin.targetSlot} 未就绪 → add-flash upgrade --target ${pin.targetSlot} --image <KSU init_boot> --yes`);
   if (!miscOk) log("       misc 未备份 → su -c 'dd if=/dev/block/by-name/misc of=/sdcard/misc_before_ota.img bs=4096'");
   return 3;
 }
@@ -249,42 +327,72 @@ function push(ctx, localPath, remotePath) {
   return r.status === 0;
 }
 
-/** 升级前：备份 misc + 校验两槽 LK + 起 200ms 的 LK 守护。 */
-export function cmdOtaPrepare(ctx) {
+/** 升级前：解析目标槽 → 写会话钉 → 备份 misc → 起 LK 守护。 */
+export function cmdOtaPrepare(ctx, targetArg = "other") {
   if (!ctx.dev.hasRoot()) {
     log("[x] ota-prepare 需要 root（当前系统还没有 root）");
     return 2;
   }
+  const active = ctx.dev.activeSlot();
+  const resolved = resolveTarget(active, targetArg);
+  if (resolved.error) {
+    log(`[x] ${resolved.error}`);
+    return 2;
+  }
+  const { source, target } = resolved;
   const writer = new PartitionIO(ctx.dev);
-  const known = ctx.policy.known();
+  const sourceDigest = writer.sha256(`lk_${source}`);
+  if (!sourceDigest) {
+    log(`[x] 读不到 lk_${source} 摘要（无 root 或分区名不对）`);
+    return 2;
+  }
 
-  const lkA = writer.sha256("lk_a");
-  const lkB = writer.sha256("lk_b");
-  const lkOk = lkA === known.lk_xingc && lkB === known.lk_xingc;
-  log(`lk_a ${short(lkA)}  ${lkA === known.lk_xingc ? "PASS" : "FAIL"}`);
-  log(`lk_b ${short(lkB)}  ${lkB === known.lk_xingc ? "PASS" : "FAIL"}`);
+  log(`活动槽 _${source}  →  目标槽 _${target}`);
+  log(`源 LK ${short(sourceDigest)}`);
+
+  const known = ctx.policy.known();
+  if (known.lk_xingc && sourceDigest !== known.lk_xingc) {
+    log("[warn] 源 LK 不等于已知补丁哈希；按「当前在跑」采信（Spec S3.2）");
+  }
+
+  const pin = {
+    sourceSlot: source,
+    targetSlot: target,
+    sourceLkDigest: sourceDigest,
+    startedAt: new Date().toISOString(),
+  };
 
   if (ctx.dryRun) {
+    log(`[dry-run] 将写钉 ${PIN_PATH}`);
     log("[dry-run] 不备份、不起守护");
-    return lkOk ? 0 : 3;
+    return 0;
   }
+
+  if (!writePin(ctx, pin)) {
+    log(`[x] 写会话钉失败（${PIN_DIR} 不可写？）`);
+    return 1;
+  }
+  log(`会话钉 → ${PIN_PATH}  PASS`);
 
   ctx.dev.su("dd if=/dev/block/by-name/misc of=/sdcard/misc_before_ota.img bs=4096");
   const miscOk = ctx.dev.su("[ -s /sdcard/misc_before_ota.img ] && echo yes").includes("yes");
   log(`misc 备份 → /sdcard/misc_before_ota.img  ${miscOk ? "PASS" : "FAIL"}`);
 
-  push(ctx, path.join(KIT, "02-custom", "lk_xingc_748a4e10.img"), "/data/local/tmp/lk_patched.img");
-  push(ctx, path.join(REPO, "scripts", "lk-watch.sh"), "/data/adb/lk-watch.sh");
+  // Task 2.3 会把这里换成「从源槽自取件」；当前仍用 kit 里的补丁 LK
+  const lkPushed = push(ctx, path.join(KIT, "02-custom", "lk_xingc_748a4e10.img"), "/data/local/tmp/lk_source.img");
+  const watchPushed = push(ctx, path.join(REPO, "scripts", "lk-watch.sh"), "/data/adb/lk-watch.sh");
   ctx.dev.su("chmod 755 /data/adb/lk-watch.sh");
-  ctx.dev.su("pkill -f lk-watch.sh");
-  ctx.dev.su("nohup sh /data/adb/lk-watch.sh >/dev/null 2>&1 &");
-  const running = ctx.dev.su("ps -A -o ARGS | grep -c lk-watch.sh").trim();
-  log(`LK 守护 → ${running && running !== "0" ? "running" : "not running"}`);
+  ctx.dev.su(`nohup sh /data/adb/lk-watch.sh ${target} /data/local/tmp/lk_source.img >/dev/null 2>&1 &`);
+  const running = ctx.dev
+    .su(`ps -A -o ARGS | grep "lk-watch.sh ${target}" | grep -v grep | wc -l`)
+    .trim();
+  const watcherOk = running !== "" && running !== "0";
+  log(`LK 守护（lk_${target}）→ ${watcherOk ? "running" : "not running"}`);
 
   log("");
-  if (lkOk && miscOk) {
+  if (miscOk && watcherOk && lkPushed && watchPushed) {
     log("[READY] 现在去：设置 → 系统升级 → 本地升级 → 选全量包");
-    log("        装完提示重启先别点；重启后跑 add-flash ota-finish");
+    log("        装完提示重启先别点；重启前跑 add-flash gate");
     return 0;
   }
   log("[NO-GO] 先修上面 FAIL，再升级");
