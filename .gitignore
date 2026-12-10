@@ -45,3 +45,8 @@ Thumbs.db
 
 # 本地打包产物（npm publish 用）
 dist/
+
+# ---- add-coder 本地治理模板（按机器生成，含本机绝对路径；要使版本化请先脱敏） ----
+.add/
+.claude/
+docs/ports.md
