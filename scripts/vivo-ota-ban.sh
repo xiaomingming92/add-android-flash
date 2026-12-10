@@ -53,6 +53,21 @@ remove() {
   done
 }
 
+# 红点（"系统管理与升级"入口上的数字标记）来自这几个 Settings 键：
+#   system: bbk_update_notice
+#   global: process_active_update_available / process_passive_update_available
+#           delayed_boot_active_update_available / delayed_boot_passive_update_available
+#           com.bbk.updater.silent
+clear_badge() {
+  settings put system bbk_update_notice 0 2>/dev/null
+  for k in process_active_update_available process_passive_update_available \
+           delayed_boot_active_update_available delayed_boot_passive_update_available; do
+    settings put global "$k" 0 2>/dev/null
+  done
+  settings put global com.bbk.updater.silent 1 2>/dev/null
+  am force-stop com.bbk.updater 2>/dev/null
+}
+
 count() {
   a=$(iptables  -w -S OUTPUT 2>/dev/null | grep -cE "uid-owner (10151|10097)" || true)
   b=$(ip6tables -w -S OUTPUT 2>/dev/null | grep -cE "uid-owner (10151|10097)" || true)
@@ -62,11 +77,13 @@ count() {
 case "${1:-status}" in
   on)
     rm -f "$OFFFLAG"
+    clear_badge
     if [ -f "$KEEP_PID" ]; then kill "$(cat "$KEEP_PID")" 2>/dev/null; rm -f "$KEEP_PID"; fi
     apply
     log "on rules=$(count)"
     echo "OTA BAN ON  规则数=$(count)"
     echo "  已封 UID: $UIDS（com.bbk.updater / com.vivo.cota，IPv4+IPv6）"
+    echo "  已清红点标记（bbk_update_notice / *_update_available）"
     if [ -f "$KEEP_PID" ] && kill -0 "$(cat "$KEEP_PID")" 2>/dev/null; then
       echo "  自愈守护: 已在运行 (pid=$(cat "$KEEP_PID"))"
     else
@@ -91,6 +108,7 @@ case "${1:-status}" in
     while :; do
       [ -f "$OFFFLAG" ] && exit 0
       apply
+      clear_badge
       sleep 30
     done
     ;;
