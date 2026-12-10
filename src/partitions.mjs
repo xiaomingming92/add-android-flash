@@ -1,4 +1,8 @@
 // I/O 原语：分区读写。所有 child_process 只允许出现在 util.mjs、device.mjs、这里。
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { ASSET_INDEX_PATH, mergeAssetIndex } from "./algorithms.mjs";
 import { log, run, short } from "./util.mjs";
 
 export const INIT_BOOT_MAX = 8 * 1024 * 1024;
@@ -52,6 +56,55 @@ export class PartitionIO {
     return true;
   }
 
+  /** 读设备侧资产索引（没有就返回 null）。 */
+  readIndex() {
+    const out = this.dev.su(`cat ${ASSET_INDEX_PATH} 2>/dev/null`);
+    try { return JSON.parse(String(out).trim()); } catch { return null; }
+  }
+
+  /** 写回设备侧资产索引（本地临时文件 → adb push → su cp）。 */
+  writeIndex(index) {
+    const tmp = path.join(os.tmpdir(), `add-flash-index-${process.pid}.json`);
+    fs.writeFileSync(tmp, JSON.stringify(index, null, 2), "utf8");
+    try {
+      const pushed = run(this.dev.adb, ["-s", this.dev.serial, "push", tmp, "/data/local/tmp/add-flash-assets.json.tmp"], {
+        timeout: 30_000,
+      });
+      if (pushed.status !== 0) return false;
+      const out = this.dev.su(
+        `cp /data/local/tmp/add-flash-assets.json.tmp ${ASSET_INDEX_PATH} && ` +
+        `chmod 644 ${ASSET_INDEX_PATH} && rm -f /data/local/tmp/add-flash-assets.json.tmp && echo ok`
+      );
+      return out.includes("ok");
+    } finally {
+      try { fs.unlinkSync(tmp); } catch { /* ignore */ }
+    }
+  }
+
+  /** 登记一份冗余副本：分区名 / 槽 / 构建 / sha256 / 时间。 */
+  recordAsset({ slot, file, digest, partition = null, note = "" }) {
+    const size = Number(this.dev.su(`stat -c %s ${file} 2>/dev/null`).trim()) || 0;
+    const entry = {
+      file,
+      partition: partition || `lk_${slot}`,
+      slot: `_${slot}`,
+      digest,
+      size,
+      note,
+      createdAt: new Date().toISOString(),
+    };
+    const idx = mergeAssetIndex(this.readIndex(), entry, {
+      build: this.dev.prop("ro.build.display.id"),
+      slot: `_${this.dev.activeSlot()}`,
+    });
+    if (!this.writeIndex(idx)) {
+      log("    [warn] 资产索引写入失败（副本仍在，但缺少清单）");
+      return false;
+    }
+    log(`    [OK] 已登记资产索引 ${ASSET_INDEX_PATH}`);
+    return true;
+  }
+
   /**
    * 从源槽取件到设备内文件；已存在且摘要一致则 SKIP。
    *
@@ -68,6 +121,7 @@ export class PartitionIO {
     const existing = (this.dev.su(`sha256sum ${dest} 2>/dev/null`).match(/[0-9a-f]{64}/) || [])[0];
     if (source && existing === source) {
       log(`    [skip] ${dest} 已是源槽内容（${short(source)}）`);
+      this.recordAsset({ slot, file: dest, digest: source, note: "源槽 LK 冗余副本（自救用）" });
       return { ok: true, digest: source, skipped: true };
     }
     log(`    dd ${part} -> ${dest}`);
@@ -79,6 +133,7 @@ export class PartitionIO {
       return { ok: false, reason: v.reason };
     }
     log("    [OK] 取件读回一致");
+    this.recordAsset({ slot, file: dest, digest: readback, note: "源槽 LK 冗余副本（自救用）" });
     return { ok: true, digest: readback, skipped: false };
   }
 

@@ -96,6 +96,7 @@ ADDFLASH_KIT=/path/to/kit add-flash status
 | `ota-prepare` | 升级前：解析目标槽 + 写会话钉 + 备份 `misc` + 起 LK 守护 | 是 |
 | `ota-finish` | 升级后：取 `init_boot` → `ksud boot-patch` → 写回 → 复核 | 是 |
 | `perf` | 性能上限与温控适配：`perf on` / `perf off` / `perf status` | 是 |
+| `assets` | 列出设备侧冗余副本（自救时该 dd 哪个） | 是 |
 
 选项：`--image`、`--target`、`--lk-source active|file`、`--kind minor|minor+lk|major`、`--expect-init-boot`、`--yes`、`--dry-run`、`--force`。
 

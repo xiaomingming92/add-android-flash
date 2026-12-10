@@ -27,6 +27,26 @@ export const exitCodeOf = (verdicts) => (verdicts.some((v) => v.decision === STO
 /** 纯判据：摘要是否就是源槽 LK（搬根成功的判据）。 */
 export const sameAsSource = (digest, sourceDigest) => Boolean(digest) && digest === sourceDigest;
 
+/** 设备侧资产索引路径（冗余副本的清单，便于自救时判断该 dd 哪个）。 */
+export const ASSET_INDEX_PATH = "/data/local/tmp/add-flash-assets.json";
+
+/**
+ * 纯判据：把一条资产记录并入索引（同一 file 覆盖，其余按路径排序）。
+ * 索引存在设备上，所以字段要能自证：分区名、槽、构建、sha256、时间。
+ */
+export function mergeAssetIndex(prev, entry, meta = {}) {
+  const before = Array.isArray(prev?.files) ? prev.files : [];
+  const files = before.filter((f) => f && f.file !== entry.file);
+  files.push(entry);
+  files.sort((a, b) => String(a.file).localeCompare(String(b.file)));
+  return {
+    generatedAt: meta.now || new Date().toISOString(),
+    build: meta.build || prev?.build || "",
+    slot: meta.slot || prev?.slot || "",
+    files,
+  };
+}
+
 export function summarize(verdicts) {
   if (verdicts.some((v) => v.decision === STOP)) return "STOP：有槽处于不可安全重启的状态";
   if (verdicts.some((v) => v.decision !== ALLOW)) return "WARN：可继续但需显式确认";

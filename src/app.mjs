@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import * as strategy from "./strategy.mjs";
-import { ensurePartition, exitCodeOf, renderVerify, summarize } from "./algorithms.mjs";
+import { ASSET_INDEX_PATH, ensurePartition, exitCodeOf, renderVerify, summarize } from "./algorithms.mjs";
 import { Device } from "./device.mjs";
 import { FastbootIO, PartitionIO } from "./partitions.mjs";
 import { Policy } from "./policy.mjs";
@@ -113,6 +113,15 @@ export function cmdDoctor(env = {}) {
     ["已知哈希库", knownCount ? `${knownCount} 条` : "空（判定降级为关系判定）"],
     ["设备", dev ? `${dev.mode}（serial 已隐藏）` : "未连接"],
   ];
+  if (dev && dev.hasRoot()) {
+    try {
+      const idx = new PartitionIO(dev).readIndex();
+      const n = Array.isArray(idx?.files) ? idx.files.length : 0;
+      rows.push(["设备侧资产", n ? `${n} 份可自救副本（add-flash assets 查看）` : "无（跑 ota-prepare 会生成）"]);
+    } catch {
+      rows.push(["设备侧资产", "读取失败（不影响其它检查）"]);
+    }
+  }
   if (dev && dev.mode === "adb") {
     rows.push(["活动槽", `_${dev.activeSlot()}`]);
     rows.push(["flash.locked", dev.prop("ro.boot.flash.locked")]);
@@ -556,6 +565,40 @@ export function cmdOtaFinish(ctx, target) {
   log("");
   // 重启后窗口已关：这里用 verify 复核，不再走 gate（gate 只判重启前）
   return cmdVerify(ctx);
+}
+
+/**
+ * 列出设备侧冗余副本（自救时的"该 dd 哪个"）。
+ * 只读：读 /data/local/tmp/add-flash-assets.json，不需要写设备。
+ */
+export function cmdAssets(ctx) {
+  if (!ctx.dev.hasRoot()) {
+    log("[x] assets 需要 root（索引在 /data/local/tmp，读取走 su）");
+    return 2;
+  }
+  const idx = new PartitionIO(ctx.dev).readIndex();
+  if (!idx || !Array.isArray(idx.files) || idx.files.length === 0) {
+    log("设备上没有资产索引（先跑 add-flash ota-prepare，或手动 dump 后登记）");
+    log(`索引路径: ${ASSET_INDEX_PATH}`);
+    return 1;
+  }
+  const rows = idx.files.map((f) => [
+    f.partition || "-",
+    f.slot || "-",
+    f.digest ? short(f.digest) : "-",
+    f.size ? `${Math.round(f.size / 1024 / 1024)} MB` : "-",
+    f.file,
+    f.createdAt ? f.createdAt.slice(0, 19).replace("T", " ") : "-",
+  ]);
+  log("");
+  log(`索引: ${ASSET_INDEX_PATH}`);
+  log(`构建: ${idx.build || "-"}   采集时活动槽: ${idx.slot || "-"}`);
+  log(table(rows, ["分区", "槽", "sha256", "大小", "文件", "登记时间"]));
+  log("");
+  log("自救：dd if=<文件> of=/dev/block/by-name/<分区> bs=1M conv=fsync");
+  log("      例：dd if=/data/local/tmp/lk_source.img of=/dev/block/by-name/lk_a bs=1M");
+  log("");
+  return 0;
 }
 
 // --------------------------------------------------------------------------

@@ -88,6 +88,40 @@ su -c 'sha256sum /dev/block/by-name/lk_a /sdcard/lk_a.img'
 
 ---
 
+## 2.4 设备侧索引：冗余副本要能"自证"
+
+取件时不只落一个 `lk_source.img`，还会在设备上写一份索引：
+
+```
+/data/local/tmp/add-flash-assets.json
+```
+
+内容（每条副本）：分区名 / 源槽 / 构建号 / sha256 / 大小 / 登记时间 / 用途。
+
+查看：
+
+```bash
+add-flash assets
+```
+
+输出示例：
+
+```
+索引: /data/local/tmp/add-flash-assets.json
+构建: PD2509B_A_16.0.29.10.W10   采集时活动槽: _a
+分区  槽  sha256                     大小   文件                           登记时间
+lk_a  _a  748a4e10b57d8f6e…8b3638a1  16 MB  /data/local/tmp/lk_source.img  2026-12-10 02:49:58
+
+自救：dd if=<文件> of=/dev/block/by-name/<分区> bs=1M conv=fsync
+```
+
+**为什么需要索引**：没有索引的副本只能证明"有个文件"，证明不了"它是哪个分区的、哪个版本的"。
+索引让副本可自证——出问题时看 `分区` 与 `sha256` 就知道该 `dd` 回哪里、以及写完是否一致。
+
+> 副本**故意不自动清理**：它是设备侧的冗余，删了就等于没有退路。
+
+---
+
 ## 3. 原厂 `init_boot`：从设备取，不从包解
 
 vivo 全量包里的 payload 用私有 `op type 14` 编码，`brotli/zstd/deflate` 都解不开

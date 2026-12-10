@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { ensurePartition, exitCodeOf, sameAsSource, summarize } from "../src/algorithms.mjs";
+import { mergeAssetIndex, ensurePartition, exitCodeOf, sameAsSource, summarize } from "../src/algorithms.mjs";
 import { extractVerdict } from "../src/partitions.mjs";
 import { table } from "../src/util.mjs";
 
@@ -54,4 +54,23 @@ test("extractVerdict：块设备 / 读回一致 才通过", () => {
   assert.equal(extractVerdict(d, "bb".repeat(32), true).ok, false);
   assert.equal(extractVerdict(d, d, false).ok, false);
   assert.equal(extractVerdict(null, d, true).ok, false);
+});
+
+test("mergeAssetIndex：同一文件覆盖、其余保留、按路径排序", () => {
+  const first = mergeAssetIndex(null, { file: "/x/lk_source.img", digest: "a".repeat(64) }, { build: "B1", slot: "_a" });
+  assert.equal(first.files.length, 1);
+  assert.equal(first.build, "B1");
+
+  const second = mergeAssetIndex(first, { file: "/x/lk_source.img", digest: "b".repeat(64) });
+  assert.equal(second.files.length, 1);
+  assert.equal(second.files[0].digest, "b".repeat(64));
+  assert.equal(second.build, "B1", "build 应沿用上一次");
+
+  const third = mergeAssetIndex(second, { file: "/x/aaa.img", digest: "c".repeat(64) });
+  assert.deepEqual(third.files.map((f) => f.file), ["/x/aaa.img", "/x/lk_source.img"]);
+});
+
+test("mergeAssetIndex：坏输入不炸", () => {
+  assert.equal(mergeAssetIndex({ files: null }, { file: "/a", digest: "d" }).files.length, 1);
+  assert.equal(mergeAssetIndex(undefined, { file: "/a", digest: "d" }).files.length, 1);
 });
