@@ -25,6 +25,9 @@ jobs:
       - name: 单元测试
         run: node --test --test-isolation=none tests/policy.test.mjs tests/algorithms.test.mjs
 
+      - name: lk-watch 桩自测
+        run: bash tests/lk-watch.selftest.sh scripts/lk-watch.sh
+
       - name: 发布包检查
         run: node scripts/pack-check.mjs
 

@@ -16,6 +16,7 @@
 - [ ] [T] `node scripts/pack-check.mjs` 输出 `[OK]` — 证据: (待填写)|审计: (待填写)
 - [ ] [T] `node bin/add-flash.mjs --help` 正常退出 — 证据: (待填写)|审计: (待填写)
 - [ ] [T] `sh -n scripts/lk-watch.sh` 通过 — 证据: (待填写)|审计: (待填写)
+- [x] [T] `bash tests/lk-watch.selftest.sh scripts/lk-watch.sh` 9/9（非法槽/活动槽/缺镜像/正常/回写/已在跑） — 证据: `pass=9 fail=0`（Git Bash，2026-12-10）|审计: 未接线（无 DATABASE_URL）
 
 ---
 

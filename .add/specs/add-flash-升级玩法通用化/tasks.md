@@ -20,11 +20,11 @@
 
 ## 第1轮：槽位参数化
 
-- [ ] Task 1.1: `lk-watch.sh` 接受槽位参数 — 验证: `sh -n scripts/lk-watch.sh` 通过，且无参调用与 `a` 等价
-  - [ ] `T="${1:-a}"`，`IMG="${2:-/data/local/tmp/lk_source.img}"`
-  - [ ] HEAD / 日志文件名带 `$T`（`lk_head_<slot>.bin`、`lk-watch_<slot>.log`）
-  - [ ] 只写 `lk_$T`；`T` 与源槽相同时拒绝启动
-  - [ ] 进程已在跑（`pgrep -f "lk-watch.sh $T"`）时跳过
+- [x] Task 1.1: `lk-watch.sh` 接受槽位参数 — 验证: `bash -n` 通过 + 桩自测 9/9（`tests/lk-watch.selftest.sh`）
+  - [x] `T="${1:-a}"`，`IMG="${2:-/data/local/tmp/lk_source.img}"`
+  - [x] HEAD / 日志文件名带 `$T`（`lk_head_<slot>.bin`、`lk-watch_<slot>.log`）
+  - [x] 只写 `lk_$T`；`T` 与源槽相同时拒绝启动
+  - [x] 进程已在跑（PID 存活）时跳过
 
 - [ ] Task 1.2: `ota-prepare` 接 `--target` 并写会话钉，`gate` 改为只读钉 — 验证: `node bin/add-flash.mjs --help` 含 `--target` 与 `doctor` 说明
   - [ ] `src/cli.mjs`：`ota-prepare` 接受 `--target`（默认 `other`）；`gate` 传 `--target` 时退出 2
@@ -106,7 +106,7 @@
 
 ```json
 [
-  { "id": "1.1", "content": "lk-watch.sh 接受槽位参数", "status": "pending" },
+  { "id": "1.1", "content": "lk-watch.sh 接受槽位参数", "status": "completed" },
   { "id": "1.2", "content": "ota-prepare 接 --target 与写会话钉；gate 只读钉", "status": "pending" },
   { "id": "1.3", "content": "resolveTarget/readPin/窗口判定 纯逻辑用例", "status": "pending" },
   { "id": "2.1", "content": "extract 取件原语 + 读回校验", "status": "pending" },
