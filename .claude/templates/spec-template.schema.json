@@ -1,8 +1,13 @@
 {
-    "_generated": true,
+    "_generated": false,
     "_generated_source": "guard-rules.toml",
     "template": "spec-template.md",
     "sections": [
+        {
+            "id": "add_contract_surface",
+            "required": true,
+            "heading": "## ADD 合同面"
+        },
         {
             "id": "plan_spec_mapping",
             "required": true,
@@ -30,5 +35,45 @@
         "Step",
         "阶段",
         "步骤"
-    ]
+    ],
+    "syntax": [
+        "clause-ref",
+        "template-placeholder"
+    ],
+    "docType": "spec",
+    "keys": [
+        {
+            "name": "clause",
+            "kind": "clause"
+        }
+    ],
+    "relations": [
+        {
+            "from": "spec",
+            "to": "tasks",
+            "via": "clause",
+            "kind": "承接"
+        },
+        {
+            "from": "spec",
+            "to": "checklist",
+            "via": "clause",
+            "kind": "承接"
+        }
+    ],
+    "rendition": {
+        "selector": "- WHEN",
+        "syntax": [
+            "clause-ref",
+            "template-placeholder"
+        ],
+        "allowedInArtifact": true
+    },
+    "mappings": [
+        {
+            "foreignPath": "clauses[].id",
+            "corePath": "clause"
+        }
+    ],
+    "_note": "2026-11-09: add_contract_surface required; re-sync from guard if regenerated"
 }
