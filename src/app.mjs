@@ -311,6 +311,31 @@ function writePin(ctx, pin) {
 }
 
 /**
+ * 纯判据：init_boot 是否就绪。
+ *
+ * 三种情形必须分开，否则"基准缺失"会静默放行：
+ *   ① 给了期望镜像 → 精确比对；
+ *   ② 没给期望镜像但有原厂基准 → 只要不等于原厂即可（只能证明"不是原厂"）；
+ *   ③ 连原厂基准都没有 → 无法判定，要求显式给 --expect-init-boot。
+ */
+export function judgeInitBoot(digest, { stockDigest = null, expectDigest = null, expectName = "" } = {}) {
+  if (expectDigest) {
+    if (!digest) return { ok: false, note: `读不到摘要（应为 ${expectName}）` };
+    return { ok: digest === expectDigest, note: `必须等于 ${expectName}` };
+  }
+  if (!stockDigest) {
+    return { ok: false, note: "缺少原厂基准哈希：用 --expect-init-boot <KSU init_boot> 精确比对" };
+  }
+  if (!digest) return { ok: false, note: "读不到摘要" };
+  return {
+    ok: digest !== stockDigest,
+    note: digest !== stockDigest
+      ? "已不是原厂（只能证明这一点；要确认是 KSU 版请用 --expect-init-boot）"
+      : "仍是原厂 init_boot",
+  };
+}
+
+/**
  * 重启前闸门：只认 prepare 留下的会话钉。
  *
  *   ① 窗口还开着：活动槽 == pin.source，源 LK 摘要未变
@@ -343,16 +368,14 @@ export function cmdGate(ctx, expectInitBootPath) {
   const lkOk = lk === pin.sourceLkDigest;
   rows.push([`lk_${pin.targetSlot}`, short(lk), lkOk ? "PASS" : "FAIL", "必须等于源槽 LK 摘要（搬根）"]);
 
-  let ibOk;
-  let ibNote;
-  if (expectInitBootPath) {
-    const want = sha256File(path.resolve(expectInitBootPath));
-    ibOk = ib === want;
-    ibNote = `必须等于 ${path.basename(expectInitBootPath)}`;
-  } else {
-    ibOk = Boolean(ib) && ib !== known.init_boot_stock;
-    ibNote = "必须已不是原厂（给了 --expect-init-boot 才能确认是 KSU 版）";
-  }
+  const want = expectInitBootPath ? sha256File(path.resolve(expectInitBootPath)) : null;
+  const ibJudge = judgeInitBoot(ib, {
+    stockDigest: known.init_boot_stock ?? null,
+    expectDigest: want,
+    expectName: expectInitBootPath ? path.basename(expectInitBootPath) : "",
+  });
+  const ibOk = ibJudge.ok;
+  const ibNote = ibJudge.note;
   rows.push([`init_boot_${pin.targetSlot}`, short(ib), ibOk ? "PASS" : "FAIL", ibNote]);
 
   const miscBackup = "/sdcard/misc_before_ota.img";

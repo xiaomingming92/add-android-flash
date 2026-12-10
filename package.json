@@ -1,67 +1,67 @@
 {
-    "name":  "@add-coder/add-flash",
-    "version":  "0.5.0",
-    "description":  "vivo X300 (PD2509) 升级保 root：把 init_boot / lk 写进指定槽并判定能否安全重启（A/B + fastbootd + KernelSU）",
-    "type":  "module",
-    "license":  "MIT",
-    "author":  "add-coder",
-    "keywords":  [
-                     "vivo",
-                     "x300",
-                     "pd2509",
-                     "android",
-                     "kernel-su",
-                     "ota",
-                     "a/b-slot",
-                     "fastbootd",
-                     "thermal"
-                 ],
-    "engines":  {
-                    "node":  "\u003e=26.13.1 \u003c27"
-                },
-    "volta":  {
-                  "node":  "26.13.1"
-              },
-    "bin":  {
-                "add-flash":  "bin/add-flash.mjs"
-            },
-    "exports":  {
-                    ".":  "./src/cli.mjs",
-                    "./cli":  "./src/cli.mjs",
-                    "./policy":  "./src/policy.mjs",
-                    "./strategy":  "./src/strategy.mjs"
-                },
-    "files":  [
-                  "bin/",
-                  "src/",
-                  "scripts/",
-                  "docs/add-flash-root-重构设计.md",
-                  "docs/ECOSYSTEM.md",
-                  "docs/PERF-性能上限排查.md",
-                  "docs/PERF-温控实测-v2.md",
-                  "docs/RECORD-19.11-to-29.10-升级实录.md",
-                  "docs/WORKFLOW-解锁机的定制升级.md",
-                  "ecosystem.json",
-                  "NOTICE.md",
-                  "LICENSE",
-                  "README.md"
-              ],
-    "repository":  {
-                       "type":  "git",
-                       "url":  "git+https://github.com/xiaomingming92/add-android-flash.git"
-                   },
-    "bugs":  {
-                 "url":  "https://github.com/xiaomingming92/add-android-flash/issues"
-             },
-    "homepage":  "https://github.com/xiaomingming92/add-android-flash",
-    "publishConfig":  {
-                          "access":  "public"
-                      },
-    "scripts":  {
-                    "status":  "node bin/add-flash.mjs status",
-                    "verify":  "node bin/add-flash.mjs verify",
-                    "test":  "node --test --test-isolation=none tests/policy.test.mjs tests/algorithms.test.mjs tests/target.test.mjs",
-                    "pack:check":  "node scripts/pack-check.mjs",
-                    "pack:tar":  "node scripts/pack-tarball.mjs"
-                }
+  "name": "@add-coder/add-flash",
+  "version": "0.5.0",
+  "description": "vivo X300 (PD2509) 升级保 root：把 init_boot / lk 写进指定槽并判定能否安全重启（A/B + fastbootd + KernelSU）",
+  "type": "module",
+  "license": "MIT",
+  "author": "add-coder",
+  "keywords": [
+    "vivo",
+    "x300",
+    "pd2509",
+    "android",
+    "kernel-su",
+    "ota",
+    "a/b-slot",
+    "fastbootd",
+    "thermal"
+  ],
+  "engines": {
+    "node": ">=26.13.1 <27"
+  },
+  "volta": {
+    "node": "26.13.1"
+  },
+  "bin": {
+    "add-flash": "bin/add-flash.mjs"
+  },
+  "exports": {
+    ".": "./src/cli.mjs",
+    "./cli": "./src/cli.mjs",
+    "./policy": "./src/policy.mjs",
+    "./strategy": "./src/strategy.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "scripts/",
+    "docs/add-flash-root-重构设计.md",
+    "docs/ECOSYSTEM.md",
+    "docs/PERF-性能上限排查.md",
+    "docs/PERF-温控实测-v2.md",
+    "docs/RECORD-19.11-to-29.10-升级实录.md",
+    "docs/WORKFLOW-解锁机的定制升级.md",
+    "ecosystem.json",
+    "NOTICE.md",
+    "LICENSE",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xiaomingming92/add-android-flash.git"
+  },
+  "bugs": {
+    "url": "https://github.com/xiaomingming92/add-android-flash/issues"
+  },
+  "homepage": "https://github.com/xiaomingming92/add-android-flash",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "status": "node bin/add-flash.mjs status",
+    "verify": "node bin/add-flash.mjs verify",
+    "test": "node --test --test-isolation=none tests/policy.test.mjs tests/algorithms.test.mjs tests/target.test.mjs tests/gate.test.mjs",
+    "pack:check": "node scripts/pack-check.mjs",
+    "pack:tar": "node scripts/pack-tarball.mjs"
+  }
 }

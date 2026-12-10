@@ -23,7 +23,7 @@ jobs:
         run: node --version
 
       - name: 单元测试
-        run: node --test --test-isolation=none tests/policy.test.mjs tests/algorithms.test.mjs tests/target.test.mjs
+        run: node --test --test-isolation=none tests/policy.test.mjs tests/algorithms.test.mjs tests/target.test.mjs tests/gate.test.mjs
 
       - name: lk-watch 桩自测
         run: bash tests/lk-watch.selftest.sh scripts/lk-watch.sh
