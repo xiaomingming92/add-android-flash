@@ -56,3 +56,33 @@ add-flash ota-ban status
 - 如果 vivo 把更新检查迁到别的包，UID 列表要跟着改（`scripts/vivo-ota-ban.sh` 顶部的 `UIDS`）；
 - 只拦"检查/下载"，不改系统版本号，也不影响手动安装本地包；
 - 属于"网络层阻断"，不是系统级禁用：重装/恢复出厂会失效。
+
+## 6. 顺带清掉"系统管理与升级"入口的红点
+
+红点不是通知，而是 Settings 里的几个标记位（实测于 2026-12-10）：
+
+| 键 | 命名空间 | 原值 | 清掉后 |
+|---|---|---|---|
+| `bbk_update_notice` | system | 1 | 0 |
+| `process_passive_update_available` | global | 1 | 0 |
+| `process_active_update_available` | global | 0 | 0 |
+| `delayed_boot_passive_update_available` | global | 1 | 0 |
+| `delayed_boot_active_update_available` | global | 0 | 0 |
+| `com.bbk.updater.silent` | global | 0 | 1 |
+
+`ota-ban on` 会顺带执行这些写入，并 `am force-stop com.bbk.updater`；
+keeper 每 30s 重放一次（防止被重新写回）。
+
+手动等价：
+
+```bash
+settings put system bbk_update_notice 0
+settings put global process_passive_update_available 0
+settings put global delayed_boot_passive_update_available 0
+settings put global com.bbk.updater.silent 1
+am force-stop com.bbk.updater
+```
+
+> 若红点仍不消失：说明它来自 `com.vivo.tipssdk`（updater 里的 TipsProvider）。
+> 下一步可选 `pm disable-user --user 0 com.bbk.updater`（更彻底，但"系统升级"入口可能报错）。
+
