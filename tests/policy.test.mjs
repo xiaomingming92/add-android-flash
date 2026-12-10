@@ -57,7 +57,20 @@ test("judgeLk：已知原厂 / 已回锁 / 读不到 → STOP", () => {
   assert.equal(p.judgeLk("lk_b", null, { sourceDigest: src, unlocked: true }).decision, "STOP");
 });
 
-test("judgeLk：源槽按运行态采信（无需已知哈希）", () => {
-  const p = new Policy({});
-  assert.equal(p.judgeLk("lk_a", "ee".repeat(32), { sourceDigest: "ee".repeat(32), unlocked: true, isSource: true }).decision, "ALLOW");
+test("judgeLk：源槽是已知补丁 → ALLOW；未知 → WARN；原厂 → STOP", () => {
+  const p = new Policy(known);
+  const patched = known.lk_xingc;
+  assert.equal(
+    p.judgeLk("lk_a", patched, { sourceDigest: patched, unlocked: true, isSource: true }).decision,
+    "ALLOW",
+  );
+  const unknown = "ee".repeat(32);
+  assert.equal(
+    p.judgeLk("lk_a", unknown, { sourceDigest: unknown, unlocked: true, isSource: true }).decision,
+    "WARN",
+  );
+  assert.equal(
+    p.judgeLk("lk_a", known.lk_stock, { sourceDigest: known.lk_stock, unlocked: true, isSource: true }).decision,
+    "STOP",
+  );
 });

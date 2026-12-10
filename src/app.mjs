@@ -389,7 +389,7 @@ function push(ctx, localPath, remotePath) {
 }
 
 /** 升级前：解析目标槽 → 取件 → 写会话钉 → 备份 misc → 起 LK 守护。 */
-export function cmdOtaPrepare(ctx, targetArg = "other", lkSource = "active", image = null) {
+export function cmdOtaPrepare(ctx, targetArg = "other", lkSource = "active", image = null, force = false) {
   if (!ctx.dev.hasRoot()) {
     log("[x] ota-prepare 需要 root（当前系统还没有 root）");
     return 2;
@@ -444,9 +444,9 @@ export function cmdOtaPrepare(ctx, targetArg = "other", lkSource = "active", ima
     log(`[STOP] ${srcVerdict.reason}`);
     return 3;
   }
-  const known = ctx.policy.known();
-  if (known.lk_xingc && sourceDigest !== known.lk_xingc) {
-    log("[warn] 源 LK 不等于已知补丁哈希；按「当前在跑」采信（Spec S3.2）");
+  if (srcVerdict.decision === "WARN" && !force) {
+    log(`[WARN] ${srcVerdict.reason}`);
+    return 2;
   }
 
   const pin = {

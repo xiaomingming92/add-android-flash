@@ -173,9 +173,9 @@ export async function main(argv0 = process.argv.slice(2)) {
       }
       const lkImage = app.loadImage(lkPath, "lk");
       log(`镜像 : ${lkImage.name}  ${lkImage.size} B  ${lkImage.digest.slice(0, 16)}…`);
-      return app.cmdOtaPrepare(ctx, target, "file", lkImage);
+      return app.cmdOtaPrepare(ctx, target, "file", lkImage, force);
     }
-    return app.cmdOtaPrepare(ctx, target, "active", null);
+    return app.cmdOtaPrepare(ctx, target, "active", null, force);
   }
   if (verb === "ota-finish") return app.cmdOtaFinish(ctx, String(flags.target ?? "a"));
   if (verb === "perf") return app.cmdPerf(ctx, String(flags.action ?? rest[1] ?? "status"));

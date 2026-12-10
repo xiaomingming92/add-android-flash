@@ -33,7 +33,15 @@ export class Policy {
     const label = this.classify(digest);
     if (unlocked === false) return makeVerdict(part, digest, label, STOP, "设备已回锁（flash.locked≠0）");
     if (!digest) return makeVerdict(part, digest, label, STOP, "读不到摘要（分区名错或权限不足）");
-    if (isSource) return makeVerdict(part, digest, "运行中", ALLOW, "源槽 LK，按运行态采信");
+    if (isSource) {
+      // 运行中的 LK 只证明"能启动"，不证明"可搬到对槽"：
+      //   原厂 LK 搬过去 = INC-001；未知补丁 = 无法证明可写，要求显式 --force。
+      if (label === "lk_stock") {
+        return makeVerdict(part, digest, label, STOP, "源槽运行原厂 LK：搬到目标槽即复现 INC-001");
+      }
+      if (label === "lk_xingc") return makeVerdict(part, digest, label, ALLOW, "源槽是已知补丁 LK");
+      return makeVerdict(part, digest, "运行中(未知)", WARN, "源槽 LK 不在已知补丁库；确认它可写后再加 --force");
+    }
     if (digest === sourceDigest) return makeVerdict(part, digest, "与源一致", ALLOW, "与源槽 LK 一致");
     if (label === "lk_stock") return makeVerdict(part, digest, label, STOP, "解锁态 + 原厂 LK = 起不来（INC-001）");
     return makeVerdict(part, digest, label, WARN, "不是源槽 LK，可能是目标版本原厂 LK");
