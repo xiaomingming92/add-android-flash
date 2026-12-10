@@ -140,6 +140,8 @@ export function cmdDoctor(env = {}) {
     ["flash / restore", "设备 + --image", dev ? "需要镜像" : "缺设备"],
     ["ota-finish", "设备 + root", dev ? "需要 root" : "缺设备"],
     ["perf", "设备 + root", dev ? "需要 root" : "缺设备"],
+    ["ota-ban", "设备 + root", dev ? "需要 root（on/off）" : "缺设备"],
+    ["assets", "设备 + root", dev ? "需要 root" : "缺设备"],
   ], ["动词", "依赖", "状态"]));
 
   return major >= 26 && adbProbe ? 0 : 2;

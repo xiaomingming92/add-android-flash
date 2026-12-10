@@ -56,7 +56,7 @@ add-flash ota-ban status
 
 - **重启后失效**，除非执行过 `add-flash ota-ban install`；
 - 如果 vivo 把更新检查迁到别的包，UID 列表要跟着改（`scripts/vivo-ota-ban.sh` 顶部的 `UIDS`）；
-- 只拦"检查/下载"，不改系统版本号，也不影响手动安装本地包；
+- 拦的是 updater **整个出站通道**：本地升级也走同一个 updater，要做本地升级请先 `ota-ban off`；
 - 属于"网络层阻断"，不是系统级禁用：重装/恢复出厂会失效。
 
 ## 6. 顺带清掉"系统管理与升级"入口的红点
