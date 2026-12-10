@@ -52,7 +52,12 @@ export class PartitionIO {
     return true;
   }
 
-  /** 从源槽取件到设备内文件；已存在且摘要一致则 SKIP。 */
+  /**
+   * 从源槽取件到设备内文件；已存在且摘要一致则 SKIP。
+   *
+   * 注意：这个文件**故意不清理**——它是留在设备侧的冗余副本，
+   * 出问题时可以直接 `dd` 回去自救。不要把它当"残留"删掉。
+   */
   extract(slot, dest = "/data/local/tmp/lk_source.img") {
     const part = `lk_${slot}`;
     if (!this.isBlock(part)) {

@@ -79,12 +79,23 @@ const digestOf = (snap, part) => {
 };
 
 // --------------------------------------------------------------------------
+/** 读 package.json 里的期望 Node 版本（volta.node 优先，其次 engines）。 */
+export function readExpectedNode() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+    return pkg?.volta?.node || pkg?.engines?.node || "26";
+  } catch {
+    return "26";
+  }
+}
+
 /** 只读自检：环境 / kit / 已知哈希库 / 设备 / 动词×依赖。不写设备、不需要 root。 */
 export function cmdDoctor(env = {}) {
   const adb = env.adb || "adb";
   const fb = env.fastboot || "fastboot";
   const node = env.nodeVersion || process.versions.node;
   const major = Number(String(node).split(".")[0]);
+  const expected = env.expectedNode || readExpectedNode();
   const known = knownDigests();
   const knownCount = Object.keys(known).length;
 
@@ -94,7 +105,8 @@ export function cmdDoctor(env = {}) {
   try { dev = Device.discover(adb, fb); } catch { /* 探测失败不中断自检 */ }
 
   const rows = [
-    ["node", `${node}${major >= 26 ? "" : "（要求 ≥26）"}`],
+    ["node", `${node}${major >= 26 ? "" : `（要求 ≥26，当前 ${major}）`}`],
+    ["node 来源", `运行时的 node —— Volta pin 只在仓库目录内生效；全局安装后用的是系统 node（期望 ${expected}）`],
     ["adb", `${adb}${adbProbe ? "" : "（不可用）"}`],
     ["fastboot", fb],
     ["kit", KIT_FOUND ? KIT : `缺失（找 ${KIT}；可用 ADDFLASH_KIT 指定）`],
