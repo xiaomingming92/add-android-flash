@@ -131,3 +131,45 @@ PC 侧对应 `firmware/` 目录（见 ASSETS §2.3）。
 | 自检规则数 | 按包名动态取 UID，不要写死 |
 | 模块（meta-overlayfs / ZygiskNext） | **本次事故的源头**，非必要不装；装了务必先备份 `init_boot` |
 
+## 7. meta 模块：vivo KSU 可用，推荐 magic_mount_rs（2026-12-11 实测）
+
+先纠正一个误解：**vivo 的 KSU 不是"不能装 meta 模块"**。它的 `ksud` 二进制里有完整的
+metamodule 实现（`userspace/ksud/src/metamodule.rs`、`/data/adb/metamodule/`、
+"Creating metamodule symlink" 等字符串），uapi 2 不影响该能力。
+
+### 7.1 为什么上次会坏
+
+上次装的是 **`meta-overlayfs`**：它把模块搬进一个 **2 GB ext4 镜像**再 overlayfs 挂载。
+出问题后我们只删了模块目录，**没删 `/data/adb/metamodule` 符号链接**，
+KSU 每次开机都去找一个不存在的 metamodule，导致 `su` 起不来。
+
+### 7.2 这次实测可用的方案
+
+`magic_mount_rs`（Magic Mount，bind mount，**不建镜像**）v4.2.0：
+
+```bash
+# 下载（arm64）
+magic_mount_rs-4.2.0-980-arm64.zip   # 1,691,730 B
+sha256 c993fdf40a47a902e70600ed6f1c2902ef382d71c8b165c6197857d1a6dec074
+
+# 安装
+su -c "/data/adb/ksu/bin/ksud module install /data/local/tmp/magic_mount_rs.zip"
+#  -> metamodule: "1"，/data/adb/metamodule -> /data/adb/modules/magic_mount_rs
+#  -> 重启后：boot_completed 约 50s，su 正常
+```
+
+### 7.3 回滚（出问题就照这个来）
+
+```bash
+rm -rf /data/adb/modules/magic_mount_rs
+rm -f  /data/adb/metamodule          # 关键：链接必须一起删
+reboot
+```
+
+### 7.4 纪律
+
+1. 装 meta 模块前先确认 `su -c id` 正常、`init_boot` 镜像有备份；
+2. 一次只加一个模块，重启验证后再加下一个；
+3. **不要再装 `meta-overlayfs`**（ext4 镜像方案在本机出过事）；
+4. 卸载 meta 模块必须同时删 `/data/adb/metamodule` 链接。
+
