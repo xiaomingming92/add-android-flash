@@ -81,7 +81,9 @@ su -c 'sha256sum /dev/block/by-name/lk_a /sdcard/lk_a.img'
 | 19.11 补丁 `lk`（两槽同值） | `748a4e10b57d8f6e49a0f0d6279d49ba53fd9d82bb3d6e20dfa4a8fd8b3638a1` |
 | 29.10 原厂 `lk`（OTA 写入后） | `a920f5d26ece8e110cffa5abf263dfd7465fc1dc3651b957f633f885cdbc7075` |
 | 29.10 原厂 `init_boot` | `de03cbe2ec3fa792c501eed196211b257ac3e46295585e6fd22fc57cde76cad5` |
-| 29.10 KSU `init_boot` | `b9f12fb3c4bdad639b8b6da8cdab827b70a2aaa24572fb1b1c83a8047292cd59` |
+| 29.10 KSU `init_boot`（vivo 分支） | `b9f12fb3c4bdad639b8b6da8cdab827b70a2aaa24572fb1b1c83a8047292cd59` |
+| 29.10 KSU `init_boot`（官方 v3.3.1） | `85f0d311e88ff9cb6e141ccc4c54a396f58c400439f5e4574fc14692ef5836b3` |
+| 29.10 KSU Next `init_boot`（v3.4.2） | `3f2ce1c9caf32883a5e64dd767c0d8ecf0761f788b7e2bc828460aa196907c39` |
 | 19.11 原厂 `init_boot`（a 槽） | `6675f5c792ecc8453a33a554e88473b1e76c7ec9973b8d231dd34c8e0a278a3e` |
 | 19.11 KSU `init_boot`（b 槽） | `4bbae6434154f93f4ecf0e72358549b8f8a84bf3ae262e578e0b58150a202076` |
 | `misc`（升级前快照） | `ac645d195e73baafd4b0278376de395e0157722cd9b283dfdcd4415d3e814954` |

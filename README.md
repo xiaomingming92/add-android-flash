@@ -174,6 +174,7 @@ add-flash perf off        # 恢复原厂（2.1/2.5/2.45 GHz）
 | [`docs/REFS-参考资料登记.md`](docs/REFS-参考资料登记.md) | 酷安 / GitHub / 镜像站 / 文章的登记与局限说明 |
 | [`docs/ASSETS-本地资产清单与生成方法.md`](docs/ASSETS-本地资产清单与生成方法.md) | 不入库的资产：清单、生成脚本、维护方法 |
 | [`docs/OPS-阻止系统更新检查.md`](docs/OPS-阻止系统更新检查.md) | 按 UID 阻断更新检查：原理、验证、限制 |
+| [`docs/ROOT-切换KernelSU分支.md`](docs/ROOT-切换KernelSU分支.md) | 官方 / Next / vivo 三分支切换与回滚（实测坑） |
 | [`docs/README-NEBUMTK-解锁记录与最佳实践.md`](docs/README-NEBUMTK-解锁记录与最佳实践.md) | 解锁过程记录 |
 | [`docs/ECOSYSTEM.md`](docs/ECOSYSTEM.md) | 同一 `add-` 范式下的其它项目 |
 | [`docs/firmware-sha256.txt`](docs/firmware-sha256.txt) | 固件哈希清单（不含固件本体） |
