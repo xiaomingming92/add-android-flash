@@ -115,6 +115,36 @@ export function bootScriptsStatus(dev) {
   return out;
 }
 
+/**
+ * 只读探测：运营商 DM 链状态。
+ *   SIM：当前插的哪家卡
+ *   DeviceReg：按 SIM 拉取运营商 DM 应用的组件（应卸载）
+ *   SystemHelper：执行 DM 指令的组件（应卸载）
+ *   rules：iptables 里对 10101/10146 的封禁条数（应 >= 2）
+ */
+export function carrierStatus(dev) {
+  if (!dev || !dev.hasRoot()) return null;
+  const prop = (k) => {
+    try { return String(dev.prop(k) || "").trim(); } catch { return ""; }
+  };
+  const sim = prop("gsm.sim.operator.alpha") || prop("gsm.operator.alpha");
+  const numeric = prop("gsm.sim.operator.numeric") || prop("gsm.operator.numeric");
+  const installed = (pkg) => {
+    try { return String(dev.su(`pm path ${pkg}`)).includes("package:"); } catch { return false; }
+  };
+  // 注意：Device.su() 会把整条命令包进单引号，所以命令里不能再出现单引号/括号正则
+  const count = (uid) => {
+    try { return Number(String(dev.su(`iptables -w -S OUTPUT | grep -c ${uid}`)).trim()) || 0; } catch { return 0; }
+  };
+  const rules = count(10146) + count(10101);
+  return {
+    sim: [sim, numeric].filter(Boolean).join(" "),
+    devReg: installed("com.vivo.devicereg"),
+    systemHelper: installed("com.mobiletools.systemhelper"),
+    rules,
+  };
+}
+
 /** 只读自检：环境 / kit / 已知哈希库 / 设备 / 动词×依赖。不写设备、不需要 root。 */
 export function cmdDoctor(env = {}) {
   const adb = env.adb || "adb";
@@ -140,6 +170,21 @@ export function cmdDoctor(env = {}) {
     ["设备", dev ? `${dev.mode}（serial 已隐藏）` : "未连接"],
   ];
   if (dev && dev.hasRoot()) {
+    try {
+      const cs = carrierStatus(dev);
+      if (cs) {
+        const bad = [];
+        if (cs.devReg) bad.push("DeviceReg 仍在");
+        if (cs.systemHelper) bad.push("SystemHelper 仍在");
+        if (cs.rules < 2) bad.push("封禁规则不足");
+        rows.push([
+          "运营商 DM",
+          `${cs.sim || "无 SIM"} · DeviceReg ${cs.devReg ? "在" : "已卸载"} · SystemHelper ${cs.systemHelper ? "在" : "已卸载"} · 规则 ${cs.rules}${bad.length ? `（${bad.join("，")}）` : ""}`,
+        ]);
+      }
+    } catch {
+      rows.push(["运营商 DM", "读取失败（不影响其它检查）"]);
+    }
     try {
       const bs = bootScriptsStatus(dev);
       if (bs) {

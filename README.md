@@ -86,7 +86,7 @@ ADDFLASH_KIT=/path/to/kit add-flash status
 | 动词 | 作用 | 需要 root |
 |---|---|---|
 | `status` | 设备/构建/槽 + 两槽哈希与判定（只读） | 否 |
-| `doctor` | 只读自检：环境 / kit / 设备 / 动词×依赖 | 否 |
+| `doctor` | 只读自检：环境 / kit / 设备 / 运营商 DM / 开机脚本 / 动词×依赖 | 否 |
 | `verify` | 判定能否安全重启 | 是 |
 | `gate` | 重启前闸门：读会话钉判窗口 + `lk`/`init_boot`/`misc` | 是 |
 | `flash` | 刷活动槽 `init_boot`（走 fastbootd）→ 重启 → 验证 root | 是 |

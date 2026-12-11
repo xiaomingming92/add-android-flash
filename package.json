@@ -60,7 +60,7 @@
   "scripts": {
     "status": "node bin/add-flash.mjs status",
     "verify": "node bin/add-flash.mjs verify",
-    "test": "node --test --test-isolation=none tests/policy.test.mjs tests/algorithms.test.mjs tests/target.test.mjs tests/gate.test.mjs tests/boot.test.mjs",
+    "test": "node --test --test-isolation=none tests/policy.test.mjs tests/algorithms.test.mjs tests/target.test.mjs tests/gate.test.mjs tests/boot.test.mjs tests/carrier.test.mjs",
     "pack:check": "node scripts/pack-check.mjs",
     "pack:tar": "node scripts/pack-tarball.mjs"
   }
