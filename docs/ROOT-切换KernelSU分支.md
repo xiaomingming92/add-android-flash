@@ -102,3 +102,32 @@ fastboot reboot
 ```
 
 PC 侧对应 `firmware/` 目录（见 ASSETS §2.3）。
+
+## 6. 恢复出厂之后必须重新核对的两件事（2026-12-11 实测）
+
+### 6.1 运营商 DM 的 UID 会变
+
+恢复出厂后应用 UID 重新分配：`com.vivo.devicereg` 从 **10101 变成 10103**。
+任何「把 UID 写死」的脚本/自检都会误报「规则 0」。
+
+- `91-vivo-dm-guard.sh` 是**动态取 UID**（`pm list packages -U -u` + `uid_of`），不受影响；
+- `add-flash doctor` 已改为按包名动态取 UID 再数规则，不再硬编码。
+
+### 6.2 vivo KSU 的 `su -c` 对「内联多命令」会掉权限
+
+实测：`su -c "cp ...; chmod ...; sh ..."` 这种内联串会以 **uid=2000 受限域**执行
+（`CapEff=0`，iptables 报 `Permission denied (you must be root)`）；
+而 `su -c "sh /data/local/tmp/xxx.sh"`（脚本文件方式）稳定拿到 **uid=0 + 全 caps**。
+
+因此 `add-flash` 的 `Device.su()` 已改为「先把命令写成脚本推到 `/data/local/tmp`，
+再 `su -c 'sh 脚本'`」，避免这个坑。
+
+### 6.3 由此得到的操作纪律
+
+| 场景 | 做法 |
+|---|---|
+| 需要在 root 下跑多条命令 | 先写成脚本文件，再 `su -c "sh 脚本"` |
+| 部署 `service.d` 脚本 | 同上；不要内联 `cp; chmod` |
+| 自检规则数 | 按包名动态取 UID，不要写死 |
+| 模块（meta-overlayfs / ZygiskNext） | **本次事故的源头**，非必要不装；装了务必先备份 `init_boot` |
+

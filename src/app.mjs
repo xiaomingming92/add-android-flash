@@ -152,11 +152,22 @@ export function carrierStatus(dev) {
   const installed = (pkg) => {
     try { return String(dev.su(`pm path ${pkg}`)).includes("package:"); } catch { return false; }
   };
-  // 注意：Device.su() 会把整条命令包进单引号，所以命令里不能再出现单引号/括号正则
+  // UID 会随「恢复出厂/重装」变化（实测 devicereg 从 10101 变 10103），
+  // 所以按包名动态取 UID，再用该 UID 数规则。
+  const uidOf = (pkg) => {
+    try {
+      const out = String(dev.su(`pm list packages -U -u | grep -F 'package:${pkg} '`));
+      const m = out.match(/uid:(\d+)/);
+      return m ? m[1] : null;
+    } catch { return null; }
+  };
   const count = (uid) => {
+    if (!uid) return 0;
     try { return Number(String(dev.su(`iptables -w -S OUTPUT | grep -c ${uid}`)).trim()) || 0; } catch { return 0; }
   };
-  const rules = count(10146) + count(10101);
+  const devRegUid = uidOf("com.vivo.devicereg");
+  const sysHelperUid = uidOf("com.mobiletools.systemhelper");
+  const rules = count(devRegUid) + count(sysHelperUid);
   return {
     sim: [sim, numeric].filter(Boolean).join(" "),
     devReg: installed("com.vivo.devicereg"),

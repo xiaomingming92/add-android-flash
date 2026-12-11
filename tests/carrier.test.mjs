@@ -13,9 +13,12 @@ function mockDev({ sim = "CMCC", numeric = "46007", devReg = false, systemHelper
       return "";
     },
     su(cmd) {
+      if (cmd.includes("pm list packages") && cmd.includes("com.vivo.devicereg")) return "package:com.vivo.devicereg uid:10103";
+      if (cmd.includes("pm list packages") && cmd.includes("com.mobiletools.systemhelper")) return "package:com.mobiletools.systemhelper uid:10146";
       if (cmd.includes("pm path com.vivo.devicereg")) return devReg ? "package:/system/app/DeviceReg/DeviceReg.apk" : "";
       if (cmd.includes("pm path com.mobiletools.systemhelper")) return systemHelper ? "package:/system/app/SystemHelper/SystemHelper.apk" : "";
-      if (cmd.includes("grep -c 10146") || cmd.includes("grep -c 10101")) return perUid;
+      // 动态 UID：devicereg=10103、systemhelper=10146
+      if (cmd.includes("grep -c 10103") || cmd.includes("grep -c 10146")) return perUid;
       return "";
     },
   };
@@ -38,6 +41,11 @@ test("复活状态：组件被重新装上时要能看见", () => {
 
 test("规则被清空时 rules=0（doctor 会提示不足）", () => {
   assert.equal(carrierStatus(mockDev({ perUid: "0" })).rules, 0);
+});
+
+test("UID 随恢复出厂变化后仍能正确计数（devicereg=10103）", () => {
+  const s = carrierStatus(mockDev({ perUid: "1" }));
+  assert.equal(s.rules, 2, "两条 UID 各一条规则");
 });
 
 test("无 root → 返回 null（doctor 不显示该行）", () => {

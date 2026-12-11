@@ -97,17 +97,7 @@ reset_rules() {
   log "reset done"
 }
 
-# ---- 单实例锁（避免 doctor --fix / 手动重启叠加出多个守护）----
-PIDF="$DIR/guard.pid"
-if [ -f "$PIDF" ]; then
-  OLDPID=$(cat "$PIDF" 2>/dev/null)
-  if [ -n "$OLDPID" ] && kill -0 "$OLDPID" 2>/dev/null; then
-    echo "already running (pid=$OLDPID)"
-    exit 0
-  fi
-fi
-echo $$ > "$PIDF"
-
+# ---- 单实例锁：只对「守护模式」生效；apply/reset 是短命令，不参与 ----
 case "$1" in
   apply)
     apply_all
@@ -119,6 +109,17 @@ case "$1" in
     exit 0
     ;;
 esac
+
+# ---- 单实例锁（只锁守护模式，避免重复实例）----
+PIDF="$DIR/guard.pid"
+if [ -f "$PIDF" ]; then
+  OLDPID=$(cat "$PIDF" 2>/dev/null)
+  if [ -n "$OLDPID" ] && kill -0 "$OLDPID" 2>/dev/null; then
+    echo "already running (pid=$OLDPID)"
+    exit 0
+  fi
+fi
+echo $$ > "$PIDF"
 
 n=0
 while [ "$(getprop sys.boot_completed)" != "1" ] && [ $n -lt 120 ]; do

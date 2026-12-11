@@ -1,4 +1,7 @@
 // 设备端口：发现、属性、槽、root、fastboot。不实现业务判定。
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { makeSlot, makeSnapshot } from "./model.mjs";
 import { run } from "./util.mjs";
 
@@ -51,7 +54,19 @@ export class Device {
   }
 
   su(cmd, timeout = 30_000) {
-    return run(this.adb, ["-s", this.serial, "shell", `su -c '${cmd}'`], { timeout }).out;
+    // vivo 的 KSU 对「含管道/引号的内联 su -c」会掉进受限域（CapEff=0、iptables 拒绝），
+    // 改成「推到 /data/local/tmp 的脚本 + su -c 'sh 脚本'」，权限表现稳定。
+    const remote = `/data/local/tmp/add-flash-su-${process.pid}.sh`;
+    const local = path.join(os.tmpdir(), `add-flash-su-${process.pid}-${Date.now()}.sh`);
+    try {
+      fs.writeFileSync(local, `#!/system/bin/sh\n${cmd}\n`, "utf8");
+      run(this.adb, ["-s", this.serial, "push", local, remote], { timeout: 20_000 });
+      run(this.adb, ["-s", this.serial, "shell", `chmod 755 ${remote}`], { timeout: 10_000 });
+      return run(this.adb, ["-s", this.serial, "shell", `su -c 'sh ${remote}'`], { timeout }).out;
+    } finally {
+      try { fs.unlinkSync(local); } catch { /* ignore */ }
+      try { run(this.adb, ["-s", this.serial, "shell", `rm -f ${remote}`], { timeout: 10_000 }); } catch { /* ignore */ }
+    }
   }
 
   getvar(name) {
