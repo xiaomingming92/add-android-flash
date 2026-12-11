@@ -2,6 +2,9 @@
 
 `91-vivo-dm-guard.sh` —— 丢进 `/data/adb/service.d/`，由 KSU 开机执行，常驻自愈。
 
+> 内置单实例锁（`/data/adb/vivo-dm-guard/guard.pid`）：重复执行会打印 `already running (pid=N)` 并退出，
+> 避免手动重启/`doctor --fix` 叠加出多个守护实例。
+
 ## 1. 解决什么问题
 
 `com.vivo.devicereg`（移动+电信 DM）与 `com.mobiletools.systemhelper`（联通 DM）在 vivo 上：

@@ -97,6 +97,17 @@ reset_rules() {
   log "reset done"
 }
 
+# ---- 单实例锁（避免 doctor --fix / 手动重启叠加出多个守护）----
+PIDF="$DIR/guard.pid"
+if [ -f "$PIDF" ]; then
+  OLDPID=$(cat "$PIDF" 2>/dev/null)
+  if [ -n "$OLDPID" ] && kill -0 "$OLDPID" 2>/dev/null; then
+    echo "already running (pid=$OLDPID)"
+    exit 0
+  fi
+fi
+echo $$ > "$PIDF"
+
 case "$1" in
   apply)
     apply_all

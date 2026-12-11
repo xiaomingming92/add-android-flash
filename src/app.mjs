@@ -95,9 +95,9 @@ export function readExpectedNode() {
  */
 export function planFixes(rows) {
   const CMD = {
-    "dm-guard": "nohup sh /data/adb/service.d/91-vivo-dm-guard.sh >/dev/null 2>&1 &",
-    "ota-ban": "sh /data/adb/vivo-ota-ban.sh on",
-    "power-unlock": "nohup sh /data/adb/service.d/99-power-unlock.sh >/dev/null 2>&1 &",
+    "dm-guard": "setsid sh /data/adb/service.d/91-vivo-dm-guard.sh >/dev/null 2>&1 &",
+    "ota-ban": "setsid sh /data/adb/vivo-ota-ban.sh on >/dev/null 2>&1 &",
+    "power-unlock": "setsid sh /data/adb/service.d/99-power-unlock.sh >/dev/null 2>&1 &",
   };
   return (rows || [])
     .filter((r) => r && !r.ok && CMD[r.name])
