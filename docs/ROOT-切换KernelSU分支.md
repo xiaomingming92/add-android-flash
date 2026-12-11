@@ -173,3 +173,37 @@ reboot
 3. **不要再装 `meta-overlayfs`**（ext4 镜像方案在本机出过事）；
 4. 卸载 meta 模块必须同时删 `/data/adb/metamodule` 链接。
 
+### 7.5 模块安装是「两段式」：先 staging，重启才生效
+
+`ksud module install` 之后，`/data/adb/modules/<id>/` 里**只有 `module.prop`**，
+真正的文件在 **`/data/adb/modules_update/<id>/`**；重启时 KSU 才把它合并进 `modules/` 并交给 metamodule 挂载。
+
+> 这解释了"装完看不到 `system/` 目录"的现象——不是安装失败，是还没重启。
+
+### 7.6 magic_mount_rs 能覆盖 `/system/media`（实测）
+
+`/system/media` 是 `/product/media` 的软链，理论上要 Hybrid Mount 才能盖过去；
+**实测 magic_mount_rs v4.2.0 可以**：
+
+```
+原神开机动画模块（genshin_bootanim 1.0.3）
+  装前  /system/media/bootanimation.zip  125,202 B（原厂）
+  装后  /system/media/bootanimation.zip  9,609,802 B（模块文件）
+  ksud module list  →  "mount files/symbol 1"   ← 挂载计数从 0 变 1
+  重启耗时 ~50s（正常）
+```
+
+排查"模块没生效"时的三个判据：
+
+| 判据 | 期望 |
+|---|---|
+| `/data/adb/modules/<id>/` 下文件是否齐全 | 重启后应有 `system/`、`webroot/` 等 |
+| `ksud module list` 的 `mount files/symbol N` | `N > 0` 表示 metamodule 真的挂了东西 |
+| 目标路径的大小/哈希 | 应等于模块里的文件，而不是原厂文件 |
+
+### 7.7 WebUI 模块在 vivo 分支上不可用
+
+KSU 3.x 的 WebUI（`webroot/index.html`）需要新版管理器；
+vivo 分支（uapi 2）安装时会把 `webroot/` 丢掉、`web` 字段为 `false`，
+所以 `genshin_launch` 这类"点开弹页面"的模块**装了也没入口**，属无害空模块。
+
