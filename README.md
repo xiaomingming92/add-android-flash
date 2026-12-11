@@ -99,7 +99,7 @@ ADDFLASH_KIT=/path/to/kit add-flash status
 | `assets` | 列出设备侧冗余副本（自救时该 dd 哪个） | 是 |
 | `ota-ban` | 阻断系统更新检查（按 UID 封出站 + 30s 自愈） | 是 |
 
-选项：`--image`、`--target`、`--lk-source active|file`、`--kind minor|minor+lk|major`、`--expect-init-boot`、`--yes`、`--dry-run`、`--force`。
+选项：`--image`、`--target`、`--lk-source active|file`、`--kind minor|minor+lk|major`、`--expect-init-boot`、`--yes`、`--dry-run`、`--force`、`--fix`。
 
 退出码：`0` 成功 / `1` 失败 / `2` 用法或前置条件不满足 / `3` 判定为危险（拒绝执行） / `4` 未实现（跨大版本需修补 `vendor_boot`）。
 

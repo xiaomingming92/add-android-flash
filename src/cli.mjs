@@ -31,7 +31,7 @@ const HELP = `add-flash —— PD2509 升级保 root
   ota-prepare 升级前：解析目标槽 + 写会话钉 + 备份 misc + 起 LK 守护
   ota-finish  升级后：取 init_boot → ksud boot-patch → 写回 → 闸门
   perf     性能上限 + 温控适配：perf status | perf on | perf off
-  doctor   只读自检：环境 / kit / 设备 / 动词×依赖
+  doctor   只读自检：环境 / kit / 设备 / 运营商 DM / 开机脚本（--fix 重启掉线的 keeper）
   assets   列出设备侧冗余副本与索引（自救时看这个）
   ota-ban  阻断系统更新检查：ota-ban on | off | status | install
 
@@ -148,7 +148,7 @@ export async function main(argv0 = process.argv.slice(2)) {
   const adb = findTool("adb");
   const fb = findTool("fastboot");
   if (verb === "doctor") {
-    return app.cmdDoctor({ adb, fastboot: fb, nodeVersion: process.versions.node });
+    return app.cmdDoctor({ adb, fastboot: fb, nodeVersion: process.versions.node, fix: Boolean(flags.fix) });
   }
   const dev = Device.discover(adb, fb);
   if (!dev) {

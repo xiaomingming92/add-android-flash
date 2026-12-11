@@ -90,6 +90,26 @@ export function readExpectedNode() {
 }
 
 /**
+ * 纯判据：由开机脚本状态得出"该重启哪些 keeper"。
+ * 只处理有常驻进程的三条；notice-suppress 是一次性写 prop，没有可重启的东西。
+ */
+export function planFixes(rows) {
+  const CMD = {
+    "dm-guard": "nohup sh /data/adb/service.d/91-vivo-dm-guard.sh >/dev/null 2>&1 &",
+    "ota-ban": "sh /data/adb/vivo-ota-ban.sh on",
+    "power-unlock": "nohup sh /data/adb/service.d/99-power-unlock.sh >/dev/null 2>&1 &",
+  };
+  return (rows || [])
+    .filter((r) => r && !r.ok && CMD[r.name])
+    .map((r) => ({ name: r.name, cmd: CMD[r.name] }));
+}
+
+/** 同步等待（给刚拉起的 keeper 一点时间落规则）。 */
+const sleepSync = (ms) => {
+  try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch { /* ignore */ }
+};
+
+/**
  * 只读探测：四条开机脚本是否"真的生效"。
  * 判据是"效果在不在"，不是"文件在不在"。
  */
@@ -186,11 +206,24 @@ export function cmdDoctor(env = {}) {
       rows.push(["运营商 DM", "读取失败（不影响其它检查）"]);
     }
     try {
-      const bs = bootScriptsStatus(dev);
+      let bs = bootScriptsStatus(dev);
+      const fixed = [];
+      if (bs && env.fix) {
+        for (const f of planFixes(bs)) {
+          try { dev.su(f.cmd); fixed.push(f.name); } catch { /* 单条失败不影响其它 */ }
+        }
+        if (fixed.length) {
+          sleepSync(1500);
+          bs = bootScriptsStatus(dev) || bs;
+        }
+      }
       if (bs) {
         const ok = bs.filter((b) => b.ok).length;
         const bad = bs.filter((b) => !b.ok).map((b) => b.name);
-        rows.push(["开机脚本", `${ok}/${bs.length} 生效${bad.length ? `（未生效：${bad.join(", ")}）` : ""}`]);
+        const suffix = [];
+        if (bad.length) suffix.push(`未生效：${bad.join(", ")}`);
+        if (fixed.length) suffix.push(`已修复：${fixed.join(", ")}`);
+        rows.push(["开机脚本", `${ok}/${bs.length} 生效${suffix.length ? `（${suffix.join("；")}）` : ""}`]);
       }
     } catch {
       rows.push(["开机脚本", "读取失败（不影响其它检查）"]);
@@ -209,6 +242,7 @@ export function cmdDoctor(env = {}) {
   }
 
   log(table(rows, ["项目", "值"]));
+  if (env.fix && dev && dev.hasRoot()) log("（--fix 只会重启有常驻进程的 keeper，不改任何配置）");
   log("");
   log(table([
     ["doctor", "无", "可用"],
